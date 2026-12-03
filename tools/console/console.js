@@ -51,7 +51,7 @@
     if (tenant) headers["x-tenant-id"] = tenant;
     let res;
     try { res = await fetch(S.api + path, { method: body ? "POST" : "GET", headers, body: body ? JSON.stringify(body) : undefined }); }
-    catch (e) { throw new ApiError(`Cannot reach ${S.api}. Is the API running with CTXD_CORS_ALLOW_ORIGINS set to this page's origin?`); }
+    catch (e) { throw new ApiError(`Cannot reach ${S.api}. Is the API running with CTXD_CORS_ALLOW_ORIGINS='["${location.origin}"]'?`); }
     let data = null; try { data = await res.json(); } catch (e) { /* no body */ }
     if (!res.ok) throw new ApiError(typeof data?.detail === "string" ? data.detail : `HTTP ${res.status}`, res.status);
     return data;
@@ -406,7 +406,7 @@
       out.push(h("div", { class: "seg2" }, h("button", { type: "button", "aria-pressed": String(S.source === "recorded"), onclick: () => { S.source = "recorded"; S.docs = []; S.tenants = []; S.tenant = ""; S.ingested = false; S.runs = {}; render(); }, text: "Recorded sample" }),
         h("button", { type: "button", "aria-pressed": String(S.source === "live"), onclick: () => { S.source = "live"; S.docs = []; S.tenants = []; S.tenant = ""; S.ingested = false; S.runs = {}; render(); }, text: "Live ctxd API" })));
       if (S.source === "live") out.push(h("div", { class: "row" }, h("label", { for: "api" , text: "API origin (this machine only)" }), h("input", { id: "api", type: "url", value: S.api, spellcheck: "false", onchange: (e) => { S.api = e.target.value.trim(); } })),
-        h("p", { class: "note", text: "Start a disposable API with CTXD_CORS_ALLOW_ORIGINS set to this page's origin. Semantic and hybrid need CTXD_EMBEDDING_PROVIDER=model2vec." }));
+        h("p", { class: "note", text: "Start a disposable API with CTXD_CORS_ALLOW_ORIGINS as a JSON list holding this page's origin. Semantic and hybrid need CTXD_EMBEDDING_PROVIDER=model2vec." }));
       else out.push(h("p", { class: "note", text: "Recorded from a real run of ctxd " + REC.ctxd_version + " on a synthetic corpus. Uploading needs the live API: run this page from tools/ on your machine." }));
       const live = S.source === "live";
       out.push(h("div", { class: "row" },
