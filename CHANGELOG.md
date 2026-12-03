@@ -4,6 +4,8 @@
 
 ### Added
 
+- Tenant context audit page (`tools/audit/`): ingest a tenant's `.md` / `.txt` runbooks, run an incident ticket, and inspect ranking, packet, omitted chunks, warnings, a token ledger and a tenant isolation check; export as JSON or Markdown. Includes a client-side source metadata parser, a synthetic two-tenant sample with labelled expected evidence, and `docs/AUDIT_DEMO.md`. No API changes.
+- A test that locks the `/v1/documents` and `/v1/query` response keys the audit page reads.
 - `warnings: ["top_candidate_dropped"]` when the token budget drops the top-ranked candidate, including when the packet ends up empty. Previously only `dropped_due_to_budget` recorded this, so a packet could lose its best evidence with no warning.
 - `metadata.omitted_candidates`: every candidate the assembler skipped, with rank, source id, path, line range and token cost (no content). Previously only a count was reported.
 - `warnings: ["higher_ranked_skipped"]` when a lower-ranked chunk was packed while a higher-ranked one was skipped for size (greedy skip-and-continue can let a cheap archived chunk displace the incident that matched better).

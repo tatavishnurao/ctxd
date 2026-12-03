@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' http://127.0.0.1:* http://localhost:*; base-uri 'none'; form-action 'none'">
+  <title>Tenant context audit · ctxd</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="audit.css">
+</head>
+<body>
+<a class="skip" href="#s1">Skip to documents</a>
+<header>
+  <p class="eyebrow">ctxd</p>
+  <h1>Tenant context audit</h1>
+  <p class="lede">What would an on-call agent be handed for this ticket, and what would it not see?</p>
+  <p class="claim">ctxd selects evidence. It does not write an answer.</p>
+  <details class="settings">
+    <summary>Connection</summary>
+    <label for="api">API origin (this machine only)</label>
+    <input id="api" type="url" value="http://127.0.0.1:8000" spellcheck="false">
+    <p class="note">For a disposable development instance. The page sends <code>x-tenant-id</code> and no credential.</p>
+  </details>
+</header>
+
+<main>
+  <div id="error" class="error" role="alert" tabindex="-1" hidden></div>
+  <p id="live" class="sr-only" role="status" aria-live="polite"></p>
+
+  <section id="s1" aria-labelledby="h1">
+    <h2 id="h1"><span class="step">1</span>Documents</h2>
+    <div class="row">
+      <div>
+        <label for="tenant">Tenant under audit</label>
+        <select id="tenant"><option value="">no tenant yet</option></select>
+      </div>
+      <div>
+        <label for="new-tenant">Add a tenant</label>
+        <div class="inline"><input id="new-tenant" maxlength="100" placeholder="tenant-id" spellcheck="false"><button type="button" id="add-tenant">Add</button></div>
+      </div>
+    </div>
+    <div id="drop" class="drop">
+      <p>Drop <code>.md</code> or <code>.txt</code> runbooks here. They join the selected tenant.</p>
+      <label class="button" for="files">Choose files</label>
+      <input id="files" type="file" accept=".md,.txt" multiple class="sr-only">
+    </div>
+    <details>
+      <summary>Paste a document instead</summary>
+      <label for="paste-name">File name</label>
+      <input id="paste-name" value="pasted-runbook.md" spellcheck="false">
+      <label for="paste-body">Content</label>
+      <textarea id="paste-body" rows="6"></textarea>
+      <button type="button" id="paste-add">Add pasted document</button>
+    </details>
+    <div class="actions"><button type="button" id="sample">Try the synthetic sample</button></div>
+    <p id="corpus-label" class="tag" hidden></p>
+    <ul id="documents" class="documents"></ul>
+    <div class="actions"><button type="button" id="ingest" class="primary" disabled>Ingest documents</button></div>
+  </section>
+
+  <section id="s2" aria-labelledby="h2" class="locked">
+    <h2 id="h2"><span class="step">2</span>Ingest</h2>
+    <p class="waiting">Unlocks after documents are ingested.</p>
+    <div class="body" id="strips"></div>
+  </section>
+
+  <section id="s3" aria-labelledby="h3" class="locked">
+    <h2 id="h3"><span class="step">3</span>Question</h2>
+    <p class="waiting">Unlocks after documents are ingested.</p>
+    <div class="body">
+      <label for="question">Incident ticket</label>
+      <textarea id="question" rows="9" maxlength="20000"></textarea>
+      <div class="row">
+        <div><label for="budget">Token budget</label><input id="budget" type="number" min="1" step="1" value="600" inputmode="numeric"></div>
+        <div><label for="topk">Chunks to retrieve</label><input id="topk" type="number" min="1" max="100" step="1" value="10" inputmode="numeric"></div>
+      </div>
+      <p id="fits" class="note"></p>
+      <div class="actions"><button type="button" id="run" class="primary">Run the question</button></div>
+    </div>
+  </section>
+
+  <section id="s4" aria-labelledby="h4" class="locked">
+    <h2 id="h4"><span class="step">4</span>Ranked candidates</h2>
+    <p class="waiting">Unlocks after the question runs.</p>
+    <div class="body" id="ranked"></div>
+  </section>
+
+  <section id="s5" aria-labelledby="h5" class="locked">
+    <h2 id="h5"><span class="step">5</span>Packet and omitted</h2>
+    <p class="waiting">Unlocks after the question runs.</p>
+    <div class="body" id="packing"></div>
+  </section>
+
+  <section id="s6" aria-labelledby="h6" class="locked">
+    <h2 id="h6"><span class="step">6</span>What the agent receives</h2>
+    <p class="waiting">Unlocks after the question runs.</p>
+    <div class="body" id="received"></div>
+  </section>
+
+  <section id="s7" aria-labelledby="h7" class="locked">
+    <h2 id="h7"><span class="step">7</span>Token ledger</h2>
+    <p class="waiting">Unlocks after the question runs.</p>
+    <div class="body">
+      <label for="naive-k">Naive baseline: take the top k chunks by count</label>
+      <input id="naive-k" type="number" min="1" max="100" step="1" value="5" inputmode="numeric">
+      <div id="ledger"></div>
+    </div>
+  </section>
+
+  <section id="s8" aria-labelledby="h8" class="locked">
+    <h2 id="h8"><span class="step">8</span>Isolation proof</h2>
+    <p class="waiting">Unlocks after the question runs.</p>
+    <div class="body">
+      <p>Run the same question as another tenant and check every returned chunk against what each tenant ingested.</p>
+      <div class="row"><div><label for="other">Other tenant</label><select id="other"></select></div></div>
+      <div class="actions"><button type="button" id="isolate" class="primary">Switch tenant and re-run</button></div>
+      <div id="isolation"></div>
+    </div>
+  </section>
+
+  <section id="s9" aria-labelledby="h9" class="locked">
+    <h2 id="h9"><span class="step">9</span>Export</h2>
+    <p class="waiting">Unlocks after the question runs.</p>
+    <div class="body">
+      <p>The record of this run: documents, rules, ranking, packet, omissions, warnings, ledger and isolation result. It contains document text.</p>
+      <div class="actions"><button type="button" id="export-json">Download audit (JSON)</button><button type="button" id="export-md">Download audit (Markdown)</button></div>
+    </div>
+  </section>
+</main>
+<footer><p>Supersession labels are reported from source metadata, not verified. Token counts are estimates. Answer quality is not measured.</p></footer>
+<script src="parser.js"></script>
+<script src="core.js"></script>
+<script src="audit.js"></script>
+</body>
+</html>

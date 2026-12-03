@@ -113,7 +113,7 @@ The response is a `ContextPacket`: the selected candidates with provenance, the 
 
 > In development the tenant is trusted from `x-tenant-id`. Outside development, real authentication is required.
 
-To watch a query move through retrieval and the budget cut in a browser, see the [context packet inspector](tools/dashboard/README.md).
+To watch a query move through retrieval and the budget cut in a browser, see the [context packet inspector](tools/dashboard/README.md). To audit one tenant's runbooks against a ticket, see the [tenant context audit](docs/AUDIT_DEMO.md).
 
 ## Configuration
 
@@ -162,6 +162,16 @@ A `ContextPacket` is the top of the ranking cut to a budget, so nDCG@10 is what 
 - **No answer generation.** `/v1/query` returns the `ContextPacket` with a placeholder `answer`: `"Inference is not implemented yet."`
 - **Exact vector search.** pgvector search is exact (no HNSW/IVF index), so semantic query cost grows with the corpus.
 - **Bare `uvicorn` uses fake embeddings.** Without `CTXD_EMBEDDING_PROVIDER=model2vec` the server uses a hash-based fixture embedder, so semantic and hybrid results are not meaningful; use the Docker stack to judge their quality.
+
+## Limits
+
+The [tenant context audit](docs/AUDIT_DEMO.md) shows what ctxd would hand an on-call agent for one ticket. Read it with these limits:
+
+- The bundled corpus is synthetic.
+- Supersession is a claim reported from source metadata, not verified.
+- Token counts are estimates.
+- Answer quality is not measured.
+- PostgreSQL and semantic or hybrid modes are not exercised by the page.
 
 ## Development
 
