@@ -106,7 +106,7 @@ function responseState(packet) {
     return ["empty", "Live API · Empty packet", "The API returned no selected excerpts."];
   }
   if (meta.warnings?.length) return ["degraded", "Live API · Warnings", "The server returned excerpts and warnings for review."];
-  return ["live", "Live API", "Selected excerpts in server order. Review their relevance and freshness."];
+  return ["live", "Live API", "Selected excerpts in rank order. Check the omitted list for evidence the budget dropped."];
 }
 
 function selectView(kind, index) {
@@ -227,6 +227,9 @@ function totalsView(packet) {
   if (meta.dropped_due_to_budget !== undefined) {
     summary.append(node("span", `${meta.dropped_due_to_budget} omitted by budget`));
   }
+  for (const omitted of meta.omitted_candidates ?? []) {
+    summary.append(node("span", `omitted #${omitted.rank}: ${omitted.source_path} (${omitted.token_cost} tokens)`));
+  }
   return summary;
 }
 
@@ -288,7 +291,7 @@ function packetView(target) {
 function comparisonView(target) {
   viewHeading(target, "Last two successful API responses", "Budget comparison");
   if (history.length < 2) {
-    target.append(node("p", "Run the query at 600 and again at 80 to compare two server responses."));
+    target.append(node("p", "Run the query at 600, then again at 64, to compare two server responses."));
     return;
   }
   const [earlier, latest] = history;
@@ -378,6 +381,9 @@ function comparisonView(target) {
 }
 
 // Mirrors the inclusive, whole-span containment in ctxd.app.evals.packet.
+// Keep identical to _WHITESPACE in ctxd/app/evals/packet.py (tests/test_whitespace_parity.py).
+const WHITESPACE = /[\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+/gu;
+
 function fixtureMatches(task, packet) {
   const sources = new Map(fixture.documents.filter(doc => doc.tenant_id === task.tenant_id)
     .map(doc => [doc.source_path, doc]));
@@ -397,7 +403,7 @@ function fixtureMatches(task, packet) {
         !Number.isSafeInteger(last) || first < 1 || last < first) {
       throw new Error(`The response lacks matching fixture provenance for ${meta.source_path}.`);
     }
-    const text = candidate.content.replace(/\s+/gu, " ").trim();
+    const text = candidate.content.replace(WHITESPACE, " ").replace(/^ +| +$/g, "");
     const key = JSON.stringify([meta.source_path, first, last, text]);
     if (!seen.has(key)) returned.push({ index, path: meta.source_path, first, last, text });
     seen.add(key);

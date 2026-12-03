@@ -4,6 +4,7 @@ The older exact-character evidence evaluator takes a frozen full candidate set.
 These labels can also be scored against selected-only API responses.
 """
 
+import re
 from pathlib import Path
 from typing import Literal, Self
 
@@ -12,6 +13,14 @@ from pydantic import Field, PositiveInt, model_validator
 from ctxd.app.evals.evidence import StrictModel
 from ctxd.app.ingestion.loaders import content_sha256, deterministic_document_id, normalize_content
 from ctxd.app.models.domain import ContextPacket, DocumentIngestRequest, DocumentSourceType
+
+# One explicit whitespace class shared with tools/dashboard/dashboard.js (a test keeps them in
+# step). str.split() and JavaScript's \s disagree on U+0085, U+001C-U+001F and U+FEFF.
+_WHITESPACE = re.compile(r"[\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+")
+
+
+def normalize_whitespace(text: str) -> str:
+    return _WHITESPACE.sub(" ", text).strip(" ")
 
 
 class LineSpan(StrictModel):
@@ -38,7 +47,7 @@ class Task(StrictModel):
     question: str = Field(min_length=1)
     purpose: str = Field(min_length=1)
     tenant_id: str = Field(min_length=1)
-    partition: Literal["development", "holdout"]
+    partition: Literal["development", "control"]
     required: list[RequiredItem]
     archived: list[LineSpan] = Field(default_factory=list)
     distractors: list[LineSpan] = Field(default_factory=list)
@@ -127,7 +136,7 @@ def load_fixture(path: Path) -> tuple[PacketFixture, list[DocumentIngestRequest]
             lines = sources.get((task.tenant_id, span.source_path), [])
             if span.end_line > len(lines):
                 raise ValueError(f"unknown or out-of-bounds fixture span: {task.task_id}, {span}")
-            expected = " ".join(" ".join(lines[span.start_line - 1 : span.end_line]).split())
+            expected = normalize_whitespace(" ".join(lines[span.start_line - 1 : span.end_line]))
             if not expected or expected != span.text:
                 raise ValueError(f"fixture span text drift: {task.task_id}, {span}")
     return fixture, ingest
@@ -165,7 +174,7 @@ def evaluate_packet(fixture: PacketFixture, task: Task, packet: ContextPacket) -
             or not 1 <= first <= last
         ):
             raise ValueError(f"fixture provenance does not match: {path}")
-        content = " ".join(candidate.content.split())
+        content = normalize_whitespace(candidate.content)
         locator = (path, first, last, content)
         if locator not in seen:
             returned.setdefault(path, []).append((index, first, last, content))

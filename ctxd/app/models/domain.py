@@ -79,7 +79,21 @@ class Chunk(BaseModel):
 
 
 SOURCE_METADATA_KEYS = ("status", "revision", "version", "effective_date", "superseded_by")
-CHUNK_PROVENANCE_KEYS = frozenset({"source_path", "content_hash", "block_types"})
+# Names the server owns on every chunk. Caller metadata never overrides or duplicates them.
+CHUNK_PROVENANCE_KEYS = frozenset(
+    {
+        "source_path",
+        "content_hash",
+        "block_types",
+        "document_id",
+        "chunk_id",
+        "tenant_id",
+        "start_line",
+        "end_line",
+        "ordinal",
+        "token_count",
+    }
+)
 
 
 def candidate_provenance(chunk: Chunk) -> dict[str, Any]:

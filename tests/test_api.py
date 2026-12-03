@@ -220,7 +220,9 @@ def test_query_warns_when_budget_drops_the_top_ranked_candidate() -> None:
     squeezed = query(top["token_cost"] - 1)
     assert squeezed["candidates"]
     assert top["source_id"] not in [c["source_id"] for c in squeezed["candidates"]]
-    assert squeezed["metadata"]["warnings"] == ["top_candidate_dropped"]
+    assert squeezed["metadata"]["warnings"] == ["top_candidate_dropped", "higher_ranked_skipped"]
+    assert squeezed["metadata"]["omitted_candidates"][0]["source_id"] == top["source_id"]
+    assert squeezed["metadata"]["omitted_candidates"][0]["rank"] == 1
 
     # Nothing fits at all: an empty packet must carry the same warning.
     empty = query(1)

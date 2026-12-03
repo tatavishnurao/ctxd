@@ -28,6 +28,33 @@ def executed_retrieval_type(counts: dict[str, int]) -> str:
     return contributing[0] if contributing else "none"
 
 
+_SUPERSEDED_STATUSES = frozenset({"archived", "superseded", "deprecated", "obsolete", "retired"})
+
+
+def _omitted_entry(rank: int, candidate: ContextCandidate) -> dict[str, Any]:
+    """Identify a candidate the budget left out, without carrying its text."""
+    return {
+        "rank": rank,
+        "source_id": candidate.source_id,
+        "source_path": candidate.metadata.get("source_path"),
+        "start_line": candidate.metadata.get("start_line"),
+        "end_line": candidate.metadata.get("end_line"),
+        "token_cost": candidate.token_cost,
+    }
+
+
+def _claims_superseded(candidate: ContextCandidate) -> bool:
+    """True when the source itself claims to be archived or superseded.
+
+    A source claim, not a verified fact: ctxd cannot know whether it is still current.
+    """
+    claims = candidate.metadata.get("source_metadata") or {}
+    status = claims.get("status")
+    return bool(claims.get("superseded_by")) or (
+        isinstance(status, str) and status.strip().lower() in _SUPERSEDED_STATUSES
+    )
+
+
 class ContextAssembler:
     def __init__(self, retriever: Retriever, semantic: SemanticRetriever | None = None) -> None:
         self.retriever = retriever
@@ -65,17 +92,30 @@ class ContextAssembler:
             RETRIEVAL_MODE_REQUESTS_TOTAL.labels(retrieval_mode.value, "success").inc()
             selected = []
             selected_tokens = 0
-            dropped = 0
-            for candidate in candidates:
+            omitted: list[dict[str, Any]] = []
+            last_selected_rank = 0
+            for rank, candidate in enumerate(candidates, 1):
                 if selected_tokens + candidate.token_cost > max_context_tokens:
-                    dropped += 1
+                    omitted.append(_omitted_entry(rank, candidate))
                     continue
                 selected.append(candidate)
                 selected_tokens += candidate.token_cost
+                last_selected_rank = rank
+            dropped = len(omitted)
 
-            # A warning, not just a count: the best-ranked evidence did not reach the model.
+            # Warnings, not just counts: each names a way the packet differs from
+            # "the best-ranked evidence, in rank order".
+            warnings = retrieval.setdefault("warnings", [])
             if candidates and (not selected or selected[0] is not candidates[0]):
-                retrieval.setdefault("warnings", []).append("top_candidate_dropped")
+                warnings.append("top_candidate_dropped")
+            if any(entry["rank"] < last_selected_rank for entry in omitted):
+                # Greedy skipping let a lower-ranked chunk in ahead of a higher-ranked
+                # one that did not fit; the selection is not a prefix of the ranking.
+                warnings.append("higher_ranked_skipped")
+            if any(_claims_superseded(candidate) for candidate in selected):
+                warnings.append("superseded_source_selected")
+            if not warnings:
+                del retrieval["warnings"]
 
             candidate_tokens = sum(candidate.token_cost for candidate in candidates)
             span.set_attribute("context.selected_tokens", selected_tokens)
@@ -92,6 +132,7 @@ class ContextAssembler:
                     "candidate_tokens": candidate_tokens,
                     "selected_tokens": selected_tokens,
                     "dropped_due_to_budget": dropped,
+                    "omitted_candidates": omitted,
                     **retrieval,
                 },
             )

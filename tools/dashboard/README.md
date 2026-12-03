@@ -108,8 +108,12 @@ retrieval supplies both production greedy and the existing experimental
 one fitting chunk per stable document identity, keeps BM25 order, and uses the
 same token costs and budget. Ties inherit the retriever's chunk-ID tie-break.
 There are no learned weights or label inputs. The fixture provides document
-identities for every candidate. The E417 development tasks and calibration
-holdout use distinct tenants and sources. Greedy remains the API default.
+identities for every candidate. The E417 development tasks and the two authored controls (the calibration
+manual and the lexical no-match case) use distinct tenants and sources. The
+controls were written to exercise one behaviour each; they are not holdouts and
+the author knew the alternative packer when writing them. Greedy remains the API
+default; with one informative cell (CAL-29 at 700), this comparison cannot
+support a preference either way.
 
 ### Source-supplied metadata
 
