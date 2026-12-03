@@ -1,0 +1,329 @@
+{
+ "schema": "ctxd-research-workflows-result-v1",
+ "chunks": 20,
+ "corpus_tokens": 1536,
+ "queries": {
+  "A": {
+   "workflow": "reproduce a result",
+   "need": [
+    "A1",
+    "A2",
+    "A5",
+    "A3",
+    "A6"
+   ],
+   "oracle_tokens": 379,
+   "modes": {
+    "lexical": {
+     "gold_rank": {
+      "A1": 9,
+      "A2": 9,
+      "A5": 2,
+      "A3": 1,
+      "A6": 10
+     },
+     "first_full_budget": 1000,
+     "efficiency": 0.379,
+     "mean_coverage": 0.5625,
+     "drops": [],
+     "archived_first_packed": 240,
+     "first_warning_budget": {
+      "top_candidate_dropped": 40,
+      "higher_ranked_skipped": 40,
+      "superseded_source_selected": 240
+     }
+    },
+    "semantic": {
+     "gold_rank": {
+      "A1": 14,
+      "A2": 14,
+      "A5": 4,
+      "A3": 7,
+      "A6": 2
+     },
+     "first_full_budget": 1140,
+     "efficiency": 0.332,
+     "mean_coverage": 0.5312,
+     "drops": [
+      [
+       100,
+       1,
+       0
+      ]
+     ],
+     "archived_first_packed": 460,
+     "first_warning_budget": {
+      "top_candidate_dropped": 40,
+      "higher_ranked_skipped": 40,
+      "superseded_source_selected": 460
+     }
+    },
+    "hybrid": {
+     "gold_rank": {
+      "A1": 12,
+      "A2": 12,
+      "A5": 2,
+      "A3": 3,
+      "A6": 4
+     },
+     "first_full_budget": 1080,
+     "efficiency": 0.351,
+     "mean_coverage": 0.5844,
+     "drops": [
+      [
+       100,
+       1,
+       0
+      ]
+     ],
+     "archived_first_packed": 400,
+     "first_warning_budget": {
+      "top_candidate_dropped": 40,
+      "higher_ranked_skipped": 40,
+      "superseded_source_selected": 400
+     }
+    }
+   }
+  },
+  "B": {
+   "workflow": "related-work synthesis",
+   "need": [
+    "B1",
+    "B2",
+    "B3"
+   ],
+   "oracle_tokens": 296,
+   "modes": {
+    "lexical": {
+     "gold_rank": {
+      "B1": 5,
+      "B2": 3,
+      "B3": 4
+     },
+     "first_full_budget": 540,
+     "efficiency": 0.548,
+     "mean_coverage": 0.6979,
+     "drops": [
+      [
+       180,
+       1,
+       0
+      ]
+     ],
+     "archived_first_packed": null,
+     "first_warning_budget": {
+      "top_candidate_dropped": 40,
+      "higher_ranked_skipped": 40
+     }
+    },
+    "semantic": {
+     "gold_rank": {
+      "B1": 4,
+      "B2": 3,
+      "B3": 2
+     },
+     "first_full_budget": 480,
+     "efficiency": 0.617,
+     "mean_coverage": 0.7552,
+     "drops": [
+      [
+       180,
+       1,
+       0
+      ]
+     ],
+     "archived_first_packed": 820,
+     "first_warning_budget": {
+      "top_candidate_dropped": 40,
+      "higher_ranked_skipped": 40,
+      "superseded_source_selected": 820
+     }
+    },
+    "hybrid": {
+     "gold_rank": {
+      "B1": 5,
+      "B2": 3,
+      "B3": 2
+     },
+     "first_full_budget": 540,
+     "efficiency": 0.548,
+     "mean_coverage": 0.7396,
+     "drops": [
+      [
+       180,
+       1,
+       0
+      ]
+     ],
+     "archived_first_packed": null,
+     "first_warning_budget": {
+      "top_candidate_dropped": 40,
+      "higher_ranked_skipped": 40
+     }
+    }
+   }
+  },
+  "C": {
+   "workflow": "decision audit",
+   "need": [
+    "C2",
+    "C1"
+   ],
+   "oracle_tokens": 119,
+   "modes": {
+    "lexical": {
+     "gold_rank": {
+      "C2": 2,
+      "C1": 3
+     },
+     "first_full_budget": 240,
+     "efficiency": 0.496,
+     "mean_coverage": 0.8906,
+     "drops": [
+      [
+       120,
+       1,
+       0
+      ]
+     ],
+     "archived_first_packed": 1200,
+     "first_warning_budget": {
+      "top_candidate_dropped": 40,
+      "higher_ranked_skipped": 40,
+      "superseded_source_selected": 1200
+     }
+    },
+    "semantic": {
+     "gold_rank": {
+      "C2": 1,
+      "C1": 15
+     },
+     "first_full_budget": 1180,
+     "efficiency": 0.101,
+     "mean_coverage": 0.5391,
+     "drops": [],
+     "archived_first_packed": 840,
+     "first_warning_budget": {
+      "top_candidate_dropped": 40,
+      "higher_ranked_skipped": 40,
+      "superseded_source_selected": 840
+     }
+    },
+    "hybrid": {
+     "gold_rank": {
+      "C2": 1,
+      "C1": 8
+     },
+     "first_full_budget": 440,
+     "efficiency": 0.27,
+     "mean_coverage": 0.7422,
+     "drops": [
+      [
+       460,
+       2,
+       1
+      ],
+      [
+       720,
+       2,
+       1
+      ]
+     ],
+     "archived_first_packed": 1100,
+     "first_warning_budget": {
+      "top_candidate_dropped": 40,
+      "higher_ranked_skipped": 40,
+      "superseded_source_selected": 1100
+     }
+    }
+   }
+  },
+  "D": {
+   "workflow": "paraphrased question",
+   "need": [
+    "D1",
+    "B3"
+   ],
+   "oracle_tokens": 162,
+   "modes": {
+    "lexical": {
+     "gold_rank": {
+      "D1": 1,
+      "B3": 3
+     },
+     "first_full_budget": 180,
+     "efficiency": 0.9,
+     "mean_coverage": 0.8984,
+     "drops": [
+      [
+       260,
+       2,
+       1
+      ]
+     ],
+     "archived_first_packed": null,
+     "first_warning_budget": {
+      "top_candidate_dropped": 40,
+      "higher_ranked_skipped": 40
+     }
+    },
+    "semantic": {
+     "gold_rank": {
+      "D1": 1,
+      "B3": 9
+     },
+     "first_full_budget": 800,
+     "efficiency": 0.203,
+     "mean_coverage": 0.6875,
+     "drops": [],
+     "archived_first_packed": null,
+     "first_warning_budget": {
+      "top_candidate_dropped": 40,
+      "higher_ranked_skipped": 40
+     }
+    },
+    "hybrid": {
+     "gold_rank": {
+      "D1": 1,
+      "B3": 4
+     },
+     "first_full_budget": 180,
+     "efficiency": 0.9,
+     "mean_coverage": 0.8359,
+     "drops": [
+      [
+       200,
+       2,
+       1
+      ],
+      [
+       360,
+       2,
+       1
+      ]
+     ],
+     "archived_first_packed": null,
+     "first_warning_budget": {
+      "top_candidate_dropped": 40,
+      "higher_ranked_skipped": 40
+     }
+    }
+   }
+  }
+ },
+ "isolation": {
+  "lexical": {
+   "returned": 1,
+   "foreign": 0
+  },
+  "semantic": {
+   "returned": 2,
+   "foreign": 0
+  },
+  "hybrid": {
+   "returned": 2,
+   "foreign": 0
+  },
+  "mismatch_status": 403
+ }
+}
