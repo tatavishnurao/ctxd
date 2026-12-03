@@ -14,6 +14,7 @@ from psycopg_pool import ConnectionPool
 from pydantic import ValidationError
 
 from ctxd.app.models.domain import (
+    CHUNK_PROVENANCE_KEYS,
     Chunk,
     Document,
     DocumentSourceType,
@@ -203,7 +204,8 @@ class PostgresDocumentStore:
             )
             previous = connection.execute(
                 """
-                    SELECT content_hash FROM documents
+                    SELECT document_id, tenant_id, source_path, source_type,
+                           content, content_hash, metadata FROM documents
                     WHERE tenant_id = %s AND document_id = %s
                     FOR UPDATE
                     """,
@@ -215,6 +217,7 @@ class PostgresDocumentStore:
                 and previous is not None
                 and previous["content_hash"] == document.content_hash
             ):
+                self._merge_metadata(connection, self._document_from_row(previous), document)
                 return False
 
             with tracer.start_as_current_span("database.document_upsert"):
@@ -410,6 +413,54 @@ class PostgresDocumentStore:
                 )
             span.set_attribute("indexing.chunk_count", len(chunks))
 
+    def update_unchanged_document(self, document: Document) -> tuple[Document, list[Chunk]] | None:
+        with self._connection("document_metadata") as connection, connection.transaction():
+            connection.execute(
+                "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                (self._document_lock_key(document.tenant_id, document.document_id),),
+            )
+            row = connection.execute(
+                """
+                SELECT document_id, tenant_id, source_path, source_type,
+                       content, content_hash, metadata FROM documents
+                WHERE tenant_id = %s AND document_id = %s AND content_hash = %s
+                FOR UPDATE
+                """,
+                (document.tenant_id, document.document_id, document.content_hash),
+            ).fetchone()
+            if row is None:
+                return None
+            updated = self._merge_metadata(connection, self._document_from_row(row), document)
+            chunks = self._list_document_chunks(
+                connection, document.tenant_id, document.document_id
+            )
+            return updated, chunks
+
+    @staticmethod
+    def _merge_metadata(
+        connection: Connection[dict[str, Any]], previous: Document, document: Document
+    ) -> Document:
+        patch = document.metadata_changes_from(previous)
+        if patch:
+            key = (document.tenant_id, document.document_id)
+            connection.execute(
+                """
+                UPDATE documents SET metadata = metadata || %s, updated_at = now()
+                WHERE tenant_id = %s AND document_id = %s
+                """,
+                (Jsonb(patch), *key),
+            )
+            chunk_patch = {k: v for k, v in patch.items() if k not in CHUNK_PROVENANCE_KEYS}
+            if chunk_patch:
+                connection.execute(
+                    """
+                    UPDATE chunks SET metadata = metadata || %s
+                    WHERE tenant_id = %s AND document_id = %s
+                    """,
+                    (Jsonb(chunk_patch), *key),
+                )
+        return previous.model_copy(update={"metadata": previous.metadata | patch})
+
     def upsert_document(self, document: Document) -> bool:
         return self._replace_document(document, [], skip_if_unchanged=True)
 
@@ -490,27 +541,32 @@ class PostgresDocumentStore:
 
     def list_chunks(self, tenant_id: str, document_id: str | None = None) -> list[Chunk]:
         with self._connection("chunk_list") as connection:
-            if document_id is None:
-                rows = connection.execute(
-                    """
-                    SELECT chunk_id, document_id, tenant_id, ordinal, content,
-                           content_hash, token_count, start_line, end_line, metadata
-                    FROM chunks WHERE tenant_id = %s
-                    ORDER BY document_id, ordinal, chunk_id
-                    """,
-                    (tenant_id,),
-                ).fetchall()
-            else:
-                rows = connection.execute(
-                    """
-                    SELECT chunk_id, document_id, tenant_id, ordinal, content,
-                           content_hash, token_count, start_line, end_line, metadata
-                    FROM chunks WHERE tenant_id = %s AND document_id = %s
-                    ORDER BY document_id, ordinal, chunk_id
-                    """,
-                    (tenant_id, document_id),
-                ).fetchall()
+            if document_id is not None:
+                return self._list_document_chunks(connection, tenant_id, document_id)
+            rows = connection.execute(
+                """
+                SELECT chunk_id, document_id, tenant_id, ordinal, content,
+                       content_hash, token_count, start_line, end_line, metadata
+                FROM chunks WHERE tenant_id = %s
+                ORDER BY document_id, ordinal, chunk_id
+                """,
+                (tenant_id,),
+            ).fetchall()
             return [self._chunk_from_row(row) for row in rows]
+
+    def _list_document_chunks(
+        self, connection: Connection[dict[str, Any]], tenant_id: str, document_id: str
+    ) -> list[Chunk]:
+        rows = connection.execute(
+            """
+            SELECT chunk_id, document_id, tenant_id, ordinal, content,
+                   content_hash, token_count, start_line, end_line, metadata
+            FROM chunks WHERE tenant_id = %s AND document_id = %s
+            ORDER BY ordinal, chunk_id
+            """,
+            (tenant_id, document_id),
+        ).fetchall()
+        return [self._chunk_from_row(row) for row in rows]
 
     def delete_document(self, document_id: str, tenant_id: str) -> bool:
         with self._connection("document_delete") as connection, connection.transaction():
