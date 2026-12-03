@@ -15,7 +15,13 @@ from hashlib import blake2b
 from pathlib import Path
 from typing import Any, Protocol, cast
 
-from ctxd.app.models.domain import Chunk, ContextCandidate, SemanticIndexStatistics, SourceType
+from ctxd.app.models.domain import (
+    Chunk,
+    ContextCandidate,
+    SemanticIndexStatistics,
+    SourceType,
+    candidate_provenance,
+)
 
 
 class EmbeddingError(RuntimeError):
@@ -152,15 +158,7 @@ def semantic_candidate(hit: SemanticHit) -> ContextCandidate:
         content=hit.chunk.content,
         token_cost=hit.chunk.token_count,
         relevance_score=max(0.0, hit.score),
-        metadata={
-            "document_id": hit.chunk.document_id,
-            "chunk_id": hit.chunk.chunk_id,
-            "source_path": hit.chunk.metadata.get("source_path", ""),
-            "start_line": hit.chunk.start_line,
-            "end_line": hit.chunk.end_line,
-            "ordinal": hit.chunk.ordinal,
-            "raw_vector_score": hit.score,
-        },
+        metadata={**candidate_provenance(hit.chunk), "raw_vector_score": hit.score},
     )
 
 

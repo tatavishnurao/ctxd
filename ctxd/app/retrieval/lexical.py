@@ -3,7 +3,12 @@ from typing import Protocol
 
 from opentelemetry import trace
 
-from ctxd.app.models.domain import ContextCandidate, LexicalIndexStatistics, SourceType
+from ctxd.app.models.domain import (
+    ContextCandidate,
+    LexicalIndexStatistics,
+    SourceType,
+    candidate_provenance,
+)
 from ctxd.app.observability.metrics import (
     LEXICAL_SEARCH_LATENCY_SECONDS,
     RETRIEVAL_CANDIDATES_RETURNED,
@@ -55,14 +60,7 @@ class BM25Retriever:
                         content=hit.chunk.content,
                         token_cost=hit.chunk.token_count,
                         relevance_score=hit.score,
-                        metadata={
-                            "document_id": hit.chunk.document_id,
-                            "chunk_id": hit.chunk.chunk_id,
-                            "source_path": hit.chunk.metadata.get("source_path", ""),
-                            "start_line": hit.chunk.start_line,
-                            "end_line": hit.chunk.end_line,
-                            "ordinal": hit.chunk.ordinal,
-                        },
+                        metadata=candidate_provenance(hit.chunk),
                     )
                     for hit in hits
                 ]

@@ -4,7 +4,13 @@ from collections.abc import Sequence
 from threading import RLock
 from typing import Protocol
 
-from ctxd.app.models.domain import Chunk, Document, LexicalIndexStatistics, SemanticIndexStatistics
+from ctxd.app.models.domain import (
+    CHUNK_PROVENANCE_KEYS,
+    Chunk,
+    Document,
+    LexicalIndexStatistics,
+    SemanticIndexStatistics,
+)
 from ctxd.app.retrieval.index import LexicalHit, tokenize_lexical
 from ctxd.app.retrieval.semantic import SemanticHit
 
@@ -19,6 +25,10 @@ class DocumentStore(Protocol):
         embeddings: dict[str, list[float]] | None = None,
     ) -> bool:
         """Atomically upsert a document, replace chunks, and update its indexes."""
+        ...
+
+    def update_unchanged_document(self, document: Document) -> tuple[Document, list[Chunk]] | None:
+        """Merge metadata and return one snapshot if tenant, identity and hash match."""
         ...
 
     def upsert_document(self, document: Document) -> bool: ...
@@ -88,6 +98,7 @@ class InMemoryDocumentStore:
         with self._lock:
             previous = self._documents.get(key)
             if previous is not None and previous.content_hash == document.content_hash:
+                self.update_unchanged_document(document)
                 return False
             self._documents[key] = document.model_copy(deep=True)
             self._replace_chunks_locked(document.document_id, document.tenant_id, chunks)
@@ -98,6 +109,29 @@ class InMemoryDocumentStore:
                         list(embeddings[chunk.chunk_id]),
                     )
             return previous is None
+
+    def update_unchanged_document(self, document: Document) -> tuple[Document, list[Chunk]] | None:
+        key = (document.tenant_id, document.document_id)
+        with self._lock:
+            previous = self._documents.get(key)
+            if previous is None or previous.content_hash != document.content_hash:
+                return None
+            patch = document.metadata_changes_from(previous)
+            if patch:
+                previous = previous.model_copy(update={"metadata": previous.metadata | patch})
+                self._documents[key] = previous
+                chunk_patch = {k: v for k, v in patch.items() if k not in CHUNK_PROVENANCE_KEYS}
+                for chunk_key, chunk in self._chunks.items():
+                    if (
+                        chunk.tenant_id == document.tenant_id
+                        and chunk.document_id == document.document_id
+                    ):
+                        self._chunks[chunk_key] = chunk.model_copy(
+                            update={"metadata": chunk.metadata | chunk_patch}
+                        )
+            return previous.model_copy(deep=True), self.list_chunks(
+                document.tenant_id, document.document_id
+            )
 
     def upsert_document(self, document: Document) -> bool:
         return self.replace_document(document, [])

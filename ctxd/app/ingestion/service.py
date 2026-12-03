@@ -62,13 +62,12 @@ class IngestionService:
             return self._store_document(document)
 
     def _store_document(self, document: Document) -> tuple[Document, list[Chunk], bool]:
-        existing = self.store.get_document(document.document_id, document.tenant_id)
-        if existing is not None and existing.content_hash == document.content_hash:
-            # Idempotency is keyed on (content, embedding version): unchanged
-            # content embedded under another version is re-embedded, never skipped.
-            chunks = self.store.list_chunks(document.tenant_id, document.document_id)
-            self._refresh_stale_embeddings(existing, chunks)
-            return existing, chunks, False
+        snapshot = self.store.update_unchanged_document(document)
+        if snapshot is not None:
+            updated, chunks = snapshot
+            # A metadata edit preserves chunk IDs. Refresh only stale embeddings.
+            self._refresh_stale_embeddings(updated, chunks)
+            return updated, chunks, False
 
         with tracer.start_as_current_span("chunking") as span:
             chunks = self.chunker.chunk(document)

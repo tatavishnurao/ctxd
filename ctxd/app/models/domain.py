@@ -53,6 +53,17 @@ class Document(BaseModel):
     content_hash: str
     metadata: dict[str, str | int | float | bool | None] = Field(default_factory=dict)
 
+    def metadata_changes_from(
+        self, previous: "Document"
+    ) -> dict[str, str | int | float | bool | None]:
+        return {
+            key: value
+            for key, value in self.metadata.items()
+            if key not in previous.metadata
+            or type(previous.metadata[key]) is not type(value)
+            or previous.metadata[key] != value
+        }
+
 
 class Chunk(BaseModel):
     chunk_id: str
@@ -65,6 +76,27 @@ class Chunk(BaseModel):
     token_count: PositiveInt
     ordinal: NonNegativeInt
     metadata: dict[str, str | int | float | bool | None | list[str]] = Field(default_factory=dict)
+
+
+SOURCE_METADATA_KEYS = ("status", "revision", "version", "effective_date", "superseded_by")
+CHUNK_PROVENANCE_KEYS = frozenset({"source_path", "content_hash", "block_types"})
+
+
+def candidate_provenance(chunk: Chunk) -> dict[str, Any]:
+    return {
+        "document_id": chunk.document_id,
+        "chunk_id": chunk.chunk_id,
+        "source_path": chunk.metadata.get("source_path", ""),
+        "document_content_hash": chunk.metadata.get("content_hash"),
+        "start_line": chunk.start_line,
+        "end_line": chunk.end_line,
+        "ordinal": chunk.ordinal,
+        "source_metadata": {
+            key: chunk.metadata[key]
+            for key in SOURCE_METADATA_KEYS
+            if chunk.metadata.get(key) is not None
+        },
+    }
 
 
 class SemanticIndexStatistics(BaseModel):

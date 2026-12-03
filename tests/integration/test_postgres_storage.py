@@ -375,3 +375,44 @@ def test_version_switch_reembeds_unchanged_documents_in_postgres() -> None:
         assert "warnings" not in fresh.metadata
     finally:
         store.close()
+
+
+def test_metadata_only_update_persists_after_reopen_and_stays_tenant_scoped() -> None:
+    first = make_store()
+    try:
+        service = make_ingestion(first)
+        args = dict(
+            source_path="mapping.txt", content="vendor mapping", source_type=DocumentSourceType.TEXT
+        )
+        doc, chunks, _ = service.ingest_content(
+            **args,
+            tenant_id="a",
+            metadata={"status": "active", "revision": "1"},
+        )
+        service.ingest_content(**args, tenant_id="b", metadata={"status": "unknown"})
+        original_statistics = first.lexical_statistics("a")
+        changed, updated, created = service.ingest_content(
+            **args,
+            tenant_id="a",
+            metadata={"status": "archived"},
+        )
+        assert not created
+        assert doc.document_id == changed.document_id
+        assert [c.chunk_id for c in chunks] == [c.chunk_id for c in updated]
+        assert updated[0].metadata["status"] == "archived"
+        assert first.lexical_statistics("a") == original_statistics
+    finally:
+        first.close()
+
+    second = make_store()
+    try:
+        retriever = BM25Retriever(second)
+        assert retriever.search("mapping", "a", 5)[0].metadata["source_metadata"] == {
+            "status": "archived",
+            "revision": "1",
+        }
+        assert retriever.search("mapping", "b", 5)[0].metadata["source_metadata"] == {
+            "status": "unknown",
+        }
+    finally:
+        second.close()

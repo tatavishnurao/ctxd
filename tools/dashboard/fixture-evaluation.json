@@ -1,0 +1,237 @@
+{
+  "version": "fictional-operations-v1",
+  "documents": [
+    {
+      "tenant_id": "ctxd-demo-e417",
+      "source_path": "chg-084.md",
+      "file": "erp-docs/chg-084.md",
+      "document_id": "doc_1dff37b803ea7c2bc97e858a",
+      "content_hash": "a7e8008298f25a989a2b54d015efc03830821feed60c57886421910d3b9c28e0",
+      "metadata": {
+        "status": "active",
+        "revision": "1"
+      }
+    },
+    {
+      "tenant_id": "ctxd-demo-e417",
+      "source_path": "inc-217.md",
+      "file": "erp-docs/inc-217.md",
+      "document_id": "doc_ab3833d00285ccb5ebde7e24",
+      "content_hash": "b834d51792cbdcd784ecc5b980c42906e50be3f8327f15cda3f9749e34c4cb0f",
+      "metadata": {
+        "status": "active",
+        "revision": "1"
+      }
+    },
+    {
+      "tenant_id": "ctxd-demo-e417",
+      "source_path": "kb-031.md",
+      "file": "erp-docs/kb-031.md",
+      "document_id": "doc_b8ea7f0f1fd0fe9a4fd542e9",
+      "content_hash": "e64f337295982eab074a9736e8d9984986bbc369c9c83043fa480d03c8a1605c",
+      "metadata": {
+        "status": "archived",
+        "revision": "2",
+        "superseded_by": "runbook-ap.md"
+      }
+    },
+    {
+      "tenant_id": "ctxd-demo-e417",
+      "source_path": "runbook-ap.md",
+      "file": "erp-docs/runbook-ap.md",
+      "document_id": "doc_2f8b7ee757b01a59e39ce5e1",
+      "content_hash": "4fbcd13972e4c146f40050e616b1ac9565bb9e0ac50139bea4241bac5534b523",
+      "metadata": {
+        "status": "active",
+        "revision": "4",
+        "effective_date": "2025-05-01"
+      }
+    },
+    {
+      "tenant_id": "ctxd-demo-e417",
+      "source_path": "month-end.md",
+      "file": "erp-docs/month-end.md",
+      "document_id": "doc_38a773f3a00d3bc72ca641b0",
+      "content_hash": "c1e96e4a55ef1e5bc0739c66c4ac034c78e5bf20df57dfd53c88fb57cf02d7fb",
+      "metadata": {}
+    },
+    {
+      "tenant_id": "ctxd-demo-e417",
+      "source_path": "warehouse.md",
+      "file": "erp-docs/warehouse.md",
+      "document_id": "doc_6db4eb28c794c015d0a02735",
+      "content_hash": "e15ac7406d2bd4039a3e14216668ba0667a5b85a803f9b4414c10c369d97f3a0",
+      "metadata": {}
+    },
+    {
+      "tenant_id": "ctxd-fixture-controls-v1",
+      "source_path": "calibration-manual.md",
+      "file": "fixture-docs/calibration-manual.md",
+      "document_id": "doc_f4031d69dd8baca101b28e5d",
+      "content_hash": "585eec2f1dafdd7a51bdca41ab8256a22a76828365ef6b54986dd357132bc438",
+      "metadata": {
+        "status": "active",
+        "revision": "1"
+      }
+    }
+  ],
+  "tasks": [
+    {
+      "task_id": "e417-triage",
+      "question": "What evidence explains the AP_EXPORT E417 failure, and what should the on-call analyst verify before a rerun?",
+      "tenant_id": "ctxd-demo-e417",
+      "partition": "development",
+      "purpose": "Review the failure record, mapping change, and rerun checks.",
+      "required": [
+        {
+          "item_id": "failure",
+          "label": "Failure and queued invoices",
+          "alternatives": [
+            {
+              "source_path": "inc-217.md",
+              "start_line": 2,
+              "end_line": 3,
+              "text": "02:05 UTC: AP_EXPORT failed with E417 (vendor mapping missing). 48 approved invoices remain queued; no export batch ID was created."
+            }
+          ]
+        },
+        {
+          "item_id": "mapping-change",
+          "label": "Mapping import and missing row",
+          "alternatives": [
+            {
+              "source_path": "chg-084.md",
+              "start_line": 2,
+              "end_line": 3,
+              "text": "01:50 UTC: Vendor mapping import enabled for AP_EXPORT in company code N10. Validation shows mapping row V-042 missing from the approved payload."
+            }
+          ]
+        },
+        {
+          "item_id": "mapping-check",
+          "label": "Verify the active vendor mapping",
+          "alternatives": [
+            {
+              "source_path": "runbook-ap.md",
+              "start_line": 2,
+              "end_line": 2,
+              "text": "Verify the active vendor mapping for the affected company code."
+            }
+          ]
+        },
+        {
+          "item_id": "duplicate-check",
+          "label": "Check for duplicate batches",
+          "alternatives": [
+            {
+              "source_path": "runbook-ap.md",
+              "start_line": 3,
+              "end_line": 3,
+              "text": "Check the outbound batch ledger for duplicates before a rerun."
+            }
+          ]
+        }
+      ],
+      "archived": [
+        {
+          "source_path": "kb-031.md",
+          "start_line": 2,
+          "end_line": 3,
+          "text": "Older AP_EXPORT guidance proposed an immediate rerun after E417. This note predates the current vendor mapping validation procedure."
+        }
+      ],
+      "distractors": [
+        {
+          "source_path": "warehouse.md",
+          "start_line": 1,
+          "end_line": 3,
+          "text": "# Warehouse printer inventory Dock 3 uses a thermal label printer. Replace the spare roll each Friday."
+        }
+      ]
+    },
+    {
+      "task_id": "e417-mapping-signal",
+      "question": "AP_EXPORT E417 missing vendor mapping row",
+      "tenant_id": "ctxd-demo-e417",
+      "partition": "development",
+      "purpose": "Find a documented mapping signal for follow-up. Either source supports checking the mapping without establishing the cause.",
+      "required": [
+        {
+          "item_id": "mapping-signal",
+          "label": "Incident error or change record showing missing mapping",
+          "alternatives": [
+            {
+              "source_path": "inc-217.md",
+              "start_line": 2,
+              "end_line": 2,
+              "text": "02:05 UTC: AP_EXPORT failed with E417 (vendor mapping missing)."
+            },
+            {
+              "source_path": "chg-084.md",
+              "start_line": 3,
+              "end_line": 3,
+              "text": "Validation shows mapping row V-042 missing from the approved payload."
+            }
+          ]
+        }
+      ],
+      "archived": [
+        {
+          "source_path": "kb-031.md",
+          "start_line": 2,
+          "end_line": 3,
+          "text": "Older AP_EXPORT guidance proposed an immediate rerun after E417. This note predates the current vendor mapping validation procedure."
+        }
+      ],
+      "distractors": [
+        {
+          "source_path": "warehouse.md",
+          "start_line": 1,
+          "end_line": 3,
+          "text": "# Warehouse printer inventory Dock 3 uses a thermal label printer. Replace the spare roll each Friday."
+        }
+      ]
+    },
+    {
+      "task_id": "cal29-two-passages",
+      "question": "CAL-29 calibration release intake checksum and second reference tolerance",
+      "tenant_id": "ctxd-fixture-controls-v1",
+      "partition": "holdout",
+      "purpose": "Collect two distinct release checks from separate sections of the same manual.",
+      "required": [
+        {
+          "item_id": "intake",
+          "label": "Record the lot and retain the intake checksum",
+          "alternatives": [
+            {
+              "source_path": "calibration-manual.md",
+              "start_line": 2,
+              "end_line": 2,
+              "text": "For CAL-29, record the sensor lot and retain the intake checksum before releasing calibration."
+            }
+          ]
+        },
+        {
+          "item_id": "acceptance",
+          "label": "Check the second reference measurement",
+          "alternatives": [
+            {
+              "source_path": "calibration-manual.md",
+              "start_line": 17,
+              "end_line": 17,
+              "text": "For CAL-29, confirm that the second reference measurement is within tolerance before releasing calibration."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "no-match",
+      "question": "zqxv-lunarnaut-palimpsest",
+      "tenant_id": "ctxd-fixture-controls-v1",
+      "partition": "holdout",
+      "purpose": "Control query with no lexical matches and no predefined required items.",
+      "required": []
+    }
+  ]
+}
