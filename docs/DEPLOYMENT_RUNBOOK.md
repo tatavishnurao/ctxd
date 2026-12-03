@@ -37,10 +37,10 @@ Before handover, walk one real or representative ticket through the [tenant cont
 The page sends no credential, so run it against a **separate, disposable development instance** on your own machine, never against the production deployment. Use only documents you are permitted to copy there, and restart the instance afterwards.
 
 1. Add the tenant, drop in its `.md` / `.txt` runbooks, and check every quoted metadata rule. Fix labels at the source where you can; edits made in the page are recorded as operator edits and must be repeated in the production ingest.
-2. Add a second tenant with at least one overlapping document, so the isolation stage has something that could leak.
+2. Add a second tenant with at least one overlapping document, so the tenant data separation stage has something that could leak.
 3. Ingest, paste the ticket, and run it at the budget the customer's agent will actually have.
 4. With the support lead, read the omitted list and every warning. Record which omitted chunk, if any, they would have needed.
-5. Run the isolation stage and send the mismatched request; expect no cross-tenant chunk and HTTP 403.
+5. Run the tenant data separation stage and send the mismatched request; expect no cross-tenant chunk and HTTP 403.
 6. Download the Markdown audit and attach it to the onboarding record. It contains document text.
 
 The audit does not replace section 4: authentication, PostgreSQL and `/metrics` protection are checked on the real deployment.

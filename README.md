@@ -172,6 +172,7 @@ The [tenant context audit](docs/AUDIT_DEMO.md) shows what ctxd would hand an on-
 - Token counts are estimates.
 - Answer quality is not measured.
 - PostgreSQL and semantic or hybrid modes are not exercised by the page.
+- Authentication is not tested. The page shows tenant data separation on a development instance, which trusts the `x-tenant-id` header.
 
 ## Development
 

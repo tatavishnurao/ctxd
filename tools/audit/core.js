@@ -154,7 +154,7 @@
         ["Paste everything (tenant corpus)", audit.ledger.paste_everything_tokens],
         [`Naive top ${audit.ledger.naive.k} by count`, audit.ledger.naive.tokens],
         ["ctxd whole-chunk packet", audit.ledger.packet_tokens]]),
-      "## Isolation",
+      "## Tenant data separation",
       audit.isolation ? `Re-run as ${cell(audit.isolation.tenant)}: chunks returned ${audit.isolation.returned}, ${audit.isolation.cross_tenant.length} from ${cell(audit.tenant)}, ` +
         `${audit.isolation.unknown.length} not ingested in this session. Mismatched request: ` +
         (audit.isolation.mismatch ? `HTTP ${audit.isolation.mismatch.status} ${cell(audit.isolation.mismatch.detail)}`

@@ -588,7 +588,7 @@
     byId("ledger").replaceChildren(...parts);
   }
 
-  // ---------- 8. isolation ----------
+  // ---------- 8. tenant data separation ----------
 
   async function isolate() {
     const run = state.run;
@@ -604,15 +604,15 @@
       sources: packet.candidates.map((candidate) => place(candidate.metadata)) };
     const clean = !check.crossTenant.length && !check.unknown.length;
     byId("isolation").replaceChildren(
-      el("h3", { text: check.crossTenant.length ? `Isolation failed: ${plural(check.crossTenant.length, "chunk")} from ${run.inputs.tenant}`
+      el("h3", { text: check.crossTenant.length ? `Separation failed: ${plural(check.crossTenant.length, "chunk")} from ${run.inputs.tenant}`
         : `${check.crossTenant.length} chunks from ${run.inputs.tenant} returned to ${other}` }),
       el("p", { text: `${plural(check.returned, "chunk")} came back for ${other}; ${check.returned - check.crossTenant.length - check.unknown.length} of ${check.returned} matched by ID what ${other} ingested here.` }),
       ...(check.unknown.length ? [el("p", { text: `${check.unknown.length} were not ingested in this session, so this page cannot attribute them. Restart the API and repeat.` })] : []),
-      ...(!check.returned ? [el("p", { text: "Nothing matched for the other tenant, so this run is weak evidence of isolation." })] : []),
+      ...(!check.returned ? [el("p", { text: "Nothing matched for the other tenant, so this run is weak evidence of separation." })] : []),
       el("ul", {}, ...state.isolation.sources.map((source) => el("li", {}, mono(`${other} · ${source}`)))),
       mismatchProbe(),
       el("p", { class: "note", text: "This shows storage scoping and the header/body check on a development instance. Development mode trusts the header; it is not a test of authentication." }));
-    announce(clean ? "Isolation run complete: no cross-tenant chunks." : "Isolation run complete: review the result.");
+    announce(clean ? "Separation run complete: no cross-tenant chunks." : "Separation run complete: review the result.");
   }
 
   /* Opt-in: the browser logs the expected refusal as a failed request. */

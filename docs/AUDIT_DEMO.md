@@ -33,7 +33,7 @@ Open <http://127.0.0.1:8080>. If a port is taken, pick another, put the page's e
 | Packet and omitted | What was packed, what was skipped and why, and the server's warnings | `omitted_candidates`, `warnings`; budget left is computed in the page |
 | What the agent receives | Candidate content as returned, with path, lines and hashes | `/v1/query`; hashes of chunks from ingest |
 | Token ledger | Paste-everything, naive top-k by count, and the packet | Computed in the page |
-| Isolation proof | The same question as another tenant, each returned chunk ID checked against what each tenant ingested; an opt-in mismatched request | `/v1/query` |
+| Tenant data separation | The same question as another tenant, each returned chunk ID checked against what each tenant ingested; an opt-in mismatched request | `/v1/query` |
 | Export | The run as JSON or Markdown, with timestamp and ctxd version (`/openapi.json`) | Page |
 
 Each question is sent twice: once with your budget, and once with a very large budget to obtain the text and score of omitted chunks. The page refuses to render if the two rankings disagree. No endpoint was added.
@@ -60,7 +60,7 @@ Everything under [`tools/audit/sample/`](../tools/audit/sample/) is invented: tw
 - Whether any source is true or current.
 - Real tokenizer counts. Tokens are a word-and-punctuation estimate.
 - Semantic or hybrid retrieval, and PostgreSQL. The page always asks for lexical mode against whatever the API runs; the instructions above use the in-memory store.
-- Authentication. The page sends `x-tenant-id` and no credential, so it works only with `CTXD_AUTH_MODE=none` in development. The isolation stage shows storage scoping and the header/body check, not access control.
+- Authentication. The page sends `x-tenant-id` and no credential, so it works only with `CTXD_AUTH_MODE=none` in development. The tenant data separation stage shows storage scoping and the header/body check, not access control.
 - PDF or DOCX. Only `.md`, `.txt` and pasted text.
 
 The page connects only to `127.0.0.1` or `localhost` (enforced by its content security policy). Exported audits contain document text; handle them as customer data.
@@ -78,7 +78,7 @@ Start with a freshly restarted API and a 1366×768 window.
 | 0:40 | Show packet and omitted. | "The current runbook did not fit: 373 tokens, 315 left. A lower-ranked note got in. ctxd says both things." |
 | 0:52 | Show the stale-source card, follow its link. | "Stale is the document's own claim, not a verdict. A reviewer decides." |
 | 1:00 | Show the token ledger. | "Fewer tokens than pasting everything. That says nothing about answer quality. On this one labelled sample, the packet misses two of three expected items." |
-| 1:12 | **Switch tenant and re-run**. | "Same question as the other tenant: none of Northline's chunks come back." |
+| 1:12 | **Switch tenant and re-run**. | "Same question as the other tenant: none of Northline's chunks come back. This is data separation on a development instance, not a test of logins." |
 | 1:22 | **Download audit (Markdown)**. | "Everything you saw, as a file you can attach to an onboarding ticket." |
 
 The figures spoken at 0:40 and 1:00 are what the sample produced when this was written. Read them off the screen.
