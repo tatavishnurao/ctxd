@@ -7,11 +7,14 @@ A browser page that runs documents through ctxd and shows every estimated token 
 Start a disposable API with CORS open to the page origin, then serve `tools/` and open `console/index.html`:
 
 ```
-CTXD_CORS_ALLOW_ORIGINS=http://127.0.0.1:8772 uvicorn ctxd.app.main:app --port 8771
-python -m http.server 8772 --directory tools
+CTXD_OTEL_ENABLED=false CTXD_CORS_ALLOW_ORIGINS='["http://127.0.0.1:8772"]' \
+  uv run uvicorn ctxd.app.main:app --port 8771
+python3 -m http.server 8772 --bind 127.0.0.1 --directory tools
 ```
 
-Set the API origin in Load. For semantic and hybrid, start the API with `CTXD_EMBEDDING_PROVIDER=model2vec`; the default `fake` provider is a hash test double and the page labels it so.
+The CORS value must be a JSON list, quoted as shown. Open <http://127.0.0.1:8772/console/>. This page is separate from `tools/dashboard` and `tools/audit`; serving `tools/` as above also exposes them at `/dashboard/` and `/audit/`.
+
+In Load, choose **Live ctxd API** and set the API origin (the page defaults to port 8000). For semantic and hybrid, start the API with `CTXD_EMBEDDING_PROVIDER=model2vec`; the default `fake` provider is a hash test double and the page labels it so.
 
 ## What it does
 
