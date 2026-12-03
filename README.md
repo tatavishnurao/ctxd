@@ -20,8 +20,6 @@ Retrieval, evidence selection, provenance, and token-budgeted assembly — befor
 
 ---
 
-<!-- Demo: drop the openscreen recording here (GIF or MP4, 20–30 s). -->
-
 ## See it
 
 One on-call question, two token budgets, two tenants. [`examples/demo/demo.sh`](examples/demo/demo.sh) against a running ctxd (`docker compose up`, or bare `uv run uvicorn ctxd.app.main:app`, since the default lexical mode does not use embeddings):

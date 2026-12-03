@@ -1,6 +1,6 @@
 # Current engineering state
 
-Checked against `main` at `59099df` on 2026-10-10. Maturity: **research checkpoint with a tested retrieval prototype**, not a production-certified agent runtime. Start with this file, README and ARCHITECTURE; then EXPERIMENTS and ROADMAP (approximately 30 minutes).
+Last full review 2026-10-10 at `59099df`; engine changes since then (omitted-candidate reporting, new warnings, reserved chunk-metadata keys) are in CHANGELOG.md. Maturity: **research checkpoint with a tested retrieval prototype**, not a production-certified agent runtime. Start with this file, README and ARCHITECTURE; then EXPERIMENTS and ROADMAP (approximately 30 minutes).
 
 ## What ctxd is
 
@@ -23,7 +23,7 @@ Tenant-scoped SQL enforces namespaces. Outside development the tenant is derived
 
 Offline-only: `ctxd/app/reranking/`, `ctxd/app/evals/`, benchmark model helpers and Synapse/MCP fixture evaluation. None is wired into the production request path.
 
-TinyBERT is rejected for measured quality regression. Tested HNSW is rejected as a default because recall degraded. MiniLM-L6 improved one holdout ranking metric, not general retrieval; selective reranking remains inconclusive. Alternative packing is not ready for promotion. Keep exact retrieval, deterministic RRF and greedy assembly. Details: EXPERIMENTS.md.
+TinyBERT is rejected for measured quality regression. Tested HNSW is rejected as a default because recall degraded. MiniLM-L6 improved one held-out ranking metric, not general retrieval; selective reranking remains inconclusive. Alternative packing is not ready for promotion. Keep exact retrieval, deterministic RRF and greedy assembly. Details: EXPERIMENTS.md.
 
 ## Blocked benchmark
 

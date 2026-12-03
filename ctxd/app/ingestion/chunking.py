@@ -3,7 +3,7 @@ import re
 from dataclasses import dataclass
 from typing import Protocol
 
-from ctxd.app.models.domain import Chunk, Document, DocumentSourceType
+from ctxd.app.models.domain import CHUNK_PROVENANCE_KEYS, Chunk, Document, DocumentSourceType
 
 _TOKEN_RE = re.compile(r"\w+|[^\w\s]", re.UNICODE)
 _SENTENCE_END_RE = re.compile(r"(?<=[.!?])(?:\s+|$)")
@@ -259,7 +259,8 @@ class StructureAwareChunker:
                 "block_types": [block.kind for block in group],
             }
             for key, value in document.metadata.items():
-                metadata.setdefault(key, value)
+                if key not in CHUNK_PROVENANCE_KEYS:
+                    metadata[key] = value
             chunks.append(
                 Chunk(
                     chunk_id=deterministic_chunk_id(document, ordinal, content),

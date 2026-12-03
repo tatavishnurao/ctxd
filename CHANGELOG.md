@@ -5,6 +5,18 @@
 ### Added
 
 - `warnings: ["top_candidate_dropped"]` when the token budget drops the top-ranked candidate, including when the packet ends up empty. Previously only `dropped_due_to_budget` recorded this, so a packet could lose its best evidence with no warning.
+- `metadata.omitted_candidates`: every candidate the assembler skipped, with rank, source id, path, line range and token cost (no content). Previously only a count was reported.
+- `warnings: ["higher_ranked_skipped"]` when a lower-ranked chunk was packed while a higher-ranked one was skipped for size (greedy skip-and-continue can let a cheap archived chunk displace the incident that matched better).
+- `warnings: ["superseded_source_selected"]` when a selected chunk's own source metadata says it is archived, superseded or has `superseded_by`. ctxd reports the claim; it does not decide whether it is true.
+
+### Fixed
+
+- Caller-supplied document metadata can no longer overwrite chunk provenance keys (`start_line`, `document_id`, `chunk_id`, `content_hash`, ...).
+- Fixture evaluator and dashboard now share one explicit whitespace class; they previously disagreed on U+0085, U+001C-U+001F and U+FEFF.
+
+### Changed
+
+- Fixture partition `holdout` is now `control`: those two cases are authored controls, not held-out data.
 
 ## 0.1.0
 

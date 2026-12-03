@@ -1,0 +1,50 @@
+# Deployment runbook (single tenant group, PostgreSQL)
+
+Audience: an engineer standing ctxd up for a customer's incident-support team. Everything here is checked against this repository; items marked **unverified** have not been run in CI.
+
+## 1. Choose the configuration
+
+| Setting | Value | Why |
+|---|---|---|
+| `CTXD_ENVIRONMENT` | `production` | Refuses to start without authentication. |
+| `CTXD_AUTH_MODE` | `api_key` or `jwt` | Tenant is derived from the credential, never from `x-tenant-id`. |
+| `CTXD_AUTH_API_KEYS` / `CTXD_AUTH_JWT_SECRET` | one key per tenant | Rotate by redeploying with both old and new keys. |
+| `CTXD_AUTH_OPERATOR_TOKEN` | set | Required for `/metrics`; without it `/metrics` returns 403. |
+| `CTXD_EMBEDDING_PROVIDER` | `model2vec` | Fake embeddings are fixtures; PostgreSQL refuses them unless explicitly allowed. |
+| `CTXD_DEFAULT_RETRIEVAL_MODE` | `lexical` | The tested default. Hybrid is opt-in per request. |
+
+## 2. Bring it up
+
+1. `docker compose up -d` (PostgreSQL + ctxd), or point ctxd at an existing PostgreSQL with pgvector.
+2. Run migrations: `alembic upgrade head`.
+3. Check `GET /health` (liveness) and `GET /ready` (probes storage and the embedding model). The image runs as a non-root user and has a container health check on `/health`.
+
+## 3. Load a tenant's knowledge
+
+Ingest with `POST /v1/documents` using that tenant's key. Pass source claims as metadata (`status`, `revision`, `version`, `effective_date`, `superseded_by`). ctxd stores and returns these claims; it does not verify them.
+
+## 4. Smoke test before handover
+
+1. Query with a generous budget; confirm the expected source is in `context.candidates`.
+2. Query the same question with a deliberately small budget. Read `metadata.omitted_candidates` and `metadata.warnings`.
+3. Query as a different tenant; confirm nothing from the first tenant is returned.
+4. Confirm `/metrics` is 403 without the operator token.
+
+## 5. Reading the warnings
+
+| Warning | Meaning | Action |
+|---|---|---|
+| `top_candidate_dropped` | The best-ranked chunk did not fit the budget. | Raise the budget or split the source into smaller chunks. |
+| `higher_ranked_skipped` | A cheaper, lower-ranked chunk was packed while a better-ranked one was skipped. | Check `omitted_candidates`; the answer may rest on weaker evidence. |
+| `superseded_source_selected` | A selected chunk's metadata claims it is archived or superseded. | Treat as a stale-evidence flag for the reviewer. |
+
+## 6. Known limits (tell the customer)
+
+- Token counts are an approximation, not the model's tokenizer.
+- Retrieval quality on the customer's own corpus is **unmeasured** until a task set is written with them. The bundled fixture is fictional and constructed.
+- Postgres concurrency and semantic/hybrid modes are exercised by the integration tests only when a database and model are available.
+- ctxd returns evidence. It does not generate answers or decide that a source is current.
+
+## 7. Rollback
+
+Ingestion is additive and keyed by document; re-ingesting the same content is a no-op. To roll back a release, redeploy the previous image; migrations are forward-only, so take a database snapshot before `alembic upgrade head`.

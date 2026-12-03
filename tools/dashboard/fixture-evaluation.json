@@ -196,7 +196,7 @@
       "task_id": "cal29-two-passages",
       "question": "CAL-29 calibration release intake checksum and second reference tolerance",
       "tenant_id": "ctxd-fixture-controls-v1",
-      "partition": "holdout",
+      "partition": "control",
       "purpose": "Collect two distinct release checks from separate sections of the same manual.",
       "required": [
         {
@@ -229,7 +229,7 @@
       "task_id": "no-match",
       "question": "zqxv-lunarnaut-palimpsest",
       "tenant_id": "ctxd-fixture-controls-v1",
-      "partition": "holdout",
+      "partition": "control",
       "purpose": "Control query with no lexical matches and no predefined required items.",
       "required": []
     }
