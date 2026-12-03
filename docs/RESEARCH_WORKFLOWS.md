@@ -17,6 +17,22 @@ A small labelled fixture that measures **how much of the needed evidence survive
 
 Semantic and hybrid are in the JSON. They ran on ctxd's hash test double (`fake-hash-v1`), so they show mechanics only.
 
+## Unlabelled corrections
+
+Two traps put a stale chunk in the packet without the chunk that corrects it, where neither source carries a `status` label:
+
+| trap | stale chunk packed, correction not | lexical budgets (of 64 swept) | warnings at those budgets |
+|---|---|---|---|
+| T1 run 21 baseline (erratum) | `results-2026-12-run21.md` without `errata-run21.md` | 3 (100–140 tokens) | none |
+| T2 KV quantization (D-07 reversed by D-12) | `decision-log-2026-09.md` without `decision-log-2026-11.md` | 6 (60–280 tokens) | 3 of 6, all generic budget warnings (`higher_ranked_skipped` or `top_candidate_dropped`), none about staleness |
+
+ctxd's `superseded_source_selected` warning needs a label in the source's own metadata, so it cannot fire here. The numbers show the failure state exists at small budgets; they do not show that a detector would be accurate.
+
+## Two ideas this fixture did not support
+
+- **Heading path in the index text.** Each fixture document is one chunk that already starts with its heading, so the change would be a no-op here. It could only matter for multi-chunk documents, which this fixture does not contain.
+- **English stopword removal in BM25** (Lucene's 33-word list, applied to index and query). Mixed on the four queries: decision audit improved (first full budget 240 to 120, mean coverage 0.8906 to 0.9609), reproduce-a-result got worse (1000 to 1100, 0.5625 to 0.5344), the other two did not change. It is not adopted; BM25 here is unstemmed with no stoplist, as in `docs/BEIR_EVAL.md`, and this fixture is too small to overrule that.
+
 ## Limits
 
 - Four queries and eleven gold sentences: a probe of failure modes, not a measure of rates. For retrieval quality on real data, use `docs/BEIR_EVAL.md`.

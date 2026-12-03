@@ -70,5 +70,21 @@
   "start": 40,
   "stop": 1300,
   "step": 20
- }
+ },
+ "traps": [
+  {
+   "id": "T1",
+   "question": "Run 21 gain over baseline",
+   "packed": "results-2026-12-run21.md",
+   "missing": "errata-run21.md",
+   "note": "The run 21 chunk quotes the uncorrected 1052 baseline; the erratum corrects it."
+  },
+  {
+   "id": "T2",
+   "question": "What decided about KV quantization?",
+   "packed": "decision-log-2026-09.md",
+   "missing": "decision-log-2026-11.md",
+   "note": "D-07 drops KV quantization; D-12 reverses it. Neither source carries a status label."
+  }
+ ]
 }

@@ -311,6 +311,48 @@
    }
   }
  },
+ "traps": {
+  "T1": {
+   "lexical": {
+    "unsafe_budgets": 3,
+    "first": 100,
+    "last": 140,
+    "with_any_warning": 0
+   },
+   "semantic": {
+    "unsafe_budgets": 3,
+    "first": 100,
+    "last": 140,
+    "with_any_warning": 1
+   },
+   "hybrid": {
+    "unsafe_budgets": 3,
+    "first": 100,
+    "last": 140,
+    "with_any_warning": 1
+   }
+  },
+  "T2": {
+   "lexical": {
+    "unsafe_budgets": 6,
+    "first": 60,
+    "last": 280,
+    "with_any_warning": 3
+   },
+   "semantic": {
+    "unsafe_budgets": 0,
+    "first": null,
+    "last": null,
+    "with_any_warning": 0
+   },
+   "hybrid": {
+    "unsafe_budgets": 1,
+    "first": 60,
+    "last": 60,
+    "with_any_warning": 1
+   }
+  }
+ },
  "isolation": {
   "lexical": {
    "returned": 1,

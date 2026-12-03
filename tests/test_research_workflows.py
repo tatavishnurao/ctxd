@@ -79,3 +79,20 @@ def test_lexical_baseline_is_pinned(report: dict) -> None:
     }
     assert lexical["A"]["archived_first_packed"] == 240
     assert "superseded_source_selected" in lexical["A"]["first_warning_budget"]
+
+
+def test_unlabelled_correction_traps_are_pinned(report: dict) -> None:
+    """A stale chunk packed without the chunk that corrects it; neither source carries a label."""
+    lexical = {key: value["lexical"] for key, value in report["traps"].items()}
+    assert (lexical["T1"]["unsafe_budgets"], lexical["T1"]["first"], lexical["T1"]["last"]) == (
+        3,
+        100,
+        140,
+    )
+    assert (lexical["T2"]["unsafe_budgets"], lexical["T2"]["first"], lexical["T2"]["last"]) == (
+        6,
+        60,
+        280,
+    )
+    # The only warnings present are the generic budget ones; none says the evidence is stale.
+    assert lexical["T1"]["with_any_warning"] == 0

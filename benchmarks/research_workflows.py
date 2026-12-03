@@ -134,6 +134,25 @@ def run(settings: Settings | None = None) -> dict[str, Any]:
                 "first_warning_budget": warnings,
             }
         report["queries"][query["id"]] = entry
+    report["traps"] = {}
+    for trap in cases.get("traps", []):
+        per_mode: dict[str, Any] = {}
+        for mode in MODES:
+            unsafe: list[int] = []
+            flagged = 0
+            for budget in sweep:
+                ctx = packet(client, tenant, trap["question"], mode, budget).json()["context"]
+                paths = [c["metadata"]["source_path"] for c in ctx["candidates"]]
+                if trap["packed"] in paths and trap["missing"] not in paths:
+                    unsafe.append(budget)
+                    flagged += bool(ctx["metadata"].get("warnings"))
+            per_mode[mode] = {
+                "unsafe_budgets": len(unsafe),
+                "first": unsafe[0] if unsafe else None,
+                "last": unsafe[-1] if unsafe else None,
+                "with_any_warning": flagged,
+            }
+        report["traps"][trap["id"]] = per_mode
     own = set(other_chunks)
     isolation: dict[str, Any] = {}
     for mode in MODES:
