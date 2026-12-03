@@ -30,7 +30,22 @@ Ingest with `POST /v1/documents` using that tenant's key. Pass source claims as 
 3. Query as a different tenant; confirm nothing from the first tenant is returned.
 4. Confirm `/metrics` is 403 without the operator token.
 
-## 5. Reading the warnings
+## 5. Tenant onboarding audit
+
+Before handover, walk one real or representative ticket through the [tenant context audit](AUDIT_DEMO.md) with the customer's support lead.
+
+The page sends no credential, so run it against a **separate, disposable development instance** on your own machine, never against the production deployment. Use only documents you are permitted to copy there, and restart the instance afterwards.
+
+1. Add the tenant, drop in its `.md` / `.txt` runbooks, and check every quoted metadata rule. Fix labels at the source where you can; edits made in the page are recorded as operator edits and must be repeated in the production ingest.
+2. Add a second tenant with at least one overlapping document, so the tenant data separation stage has something that could leak.
+3. Ingest, paste the ticket, and run it at the budget the customer's agent will actually have.
+4. With the support lead, read the omitted list and every warning. Record which omitted chunk, if any, they would have needed.
+5. Run the tenant data separation stage and send the mismatched request; expect no cross-tenant chunk and HTTP 403.
+6. Download the Markdown audit and attach it to the onboarding record. It contains document text.
+
+The audit does not replace section 4: authentication, PostgreSQL and `/metrics` protection are checked on the real deployment.
+
+## 6. Reading the warnings
 
 | Warning | Meaning | Action |
 |---|---|---|
@@ -38,13 +53,13 @@ Ingest with `POST /v1/documents` using that tenant's key. Pass source claims as 
 | `higher_ranked_skipped` | A cheaper, lower-ranked chunk was packed while a better-ranked one was skipped. | Check `omitted_candidates`; the answer may rest on weaker evidence. |
 | `superseded_source_selected` | A selected chunk's metadata claims it is archived or superseded. | Treat as a stale-evidence flag for the reviewer. |
 
-## 6. Known limits (tell the customer)
+## 7. Known limits (tell the customer)
 
 - Token counts are an approximation, not the model's tokenizer.
 - Retrieval quality on the customer's own corpus is **unmeasured** until a task set is written with them. The bundled fixture is fictional and constructed.
 - Postgres concurrency and semantic/hybrid modes are exercised by the integration tests only when a database and model are available.
 - ctxd returns evidence. It does not generate answers or decide that a source is current.
 
-## 7. Rollback
+## 8. Rollback
 
 Ingestion is additive and keyed by document; re-ingesting the same content is a no-op. To roll back a release, redeploy the previous image; migrations are forward-only, so take a database snapshot before `alembic upgrade head`.
