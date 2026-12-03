@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data:; connect-src 'self' http://127.0.0.1:* http://localhost:* https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdn.jsdelivr.net">
+<title>ctxd console</title>
+<link rel="stylesheet" href="console.css">
+</head>
+<body>
+<a class="skip" href="#panel">Skip to step content</a>
+<header class="top">
+  <div class="title">
+    <p class="eyebrow">ctxd · context runtime</p>
+    <h1>Console</h1>
+    <p class="sub">Upload documents. Pick an algorithm. Watch the packet form, one token at a time.</p>
+  </div>
+  <section class="space" aria-label="Retrieval algorithm formula">
+    <canvas id="space" width="380" height="156" aria-hidden="true"></canvas>
+    <div class="spover">
+      <p id="splabel" class="splabel"></p>
+      <div id="spformula" class="spformula" role="math"></div>
+      <div id="spsub" class="spsub"></div>
+      <button type="button" id="textoggle" class="textoggle" aria-expanded="false" aria-controls="texpanel">tex</button>
+    </div>
+    <pre id="texpanel" class="texpanel" hidden><code id="sptex"></code></pre>
+  </section>
+</header>
+
+<div class="shell">
+  <nav class="steps" aria-label="Steps">
+    <ul id="nav" role="listbox" aria-label="Steps"></ul>
+    <p class="keys">↑↓ or 1–8 step · ←→ budget · esc close</p>
+  </nav>
+
+  <main>
+    <div class="algobar" role="group" aria-label="Algorithm"><span class="lab">Algorithm</span><span id="algos" class="seg"></span></div>
+    <section class="hero" aria-live="polite">
+      <div class="big" id="big"></div>
+      <div class="cap" id="capline"></div>
+      <p class="say" id="say"></p>
+    </section>
+    <div class="stage" id="stage">
+      <canvas id="cv" role="img" aria-label="Every token as a dot, grouped by tenant, source and chunk"></canvas>
+      <div id="tip" class="tip" role="status"></div>
+    </div>
+    <div id="pin" class="pin" hidden></div>
+    <div id="budgetbar" class="budgetbar" hidden></div>
+    <p id="note" class="note warn" hidden>Semantic and hybrid are running on ctxd's hash test double. The mechanics are real; the similarity is not semantic.</p>
+    <p id="err" class="note bad" role="alert" hidden></p>
+    <p id="busy" class="note" role="status" hidden></p>
+    <section id="panel" class="panel" tabindex="-1"></section>
+  </main>
+</div>
+
+<footer class="status">
+  <span id="stat"></span><span id="src"></span><span id="ver"></span>
+  <span class="grow"></span><span>1 dot = 1 estimated token · crimson = source labelled archived</span>
+</footer>
+
+<script src="formulas.js"></script>
+<script src="sample-run.js"></script>
+<script src="../audit/parser.js"></script>
+<script src="space.js"></script>
+<script src="pdftext.js"></script>
+<script src="console.js"></script>
+</body>
+</html>

@@ -113,7 +113,7 @@ The response is a `ContextPacket`: the selected candidates with provenance, the 
 
 > In development the tenant is trusted from `x-tenant-id`. Outside development, real authentication is required.
 
-To watch a query move through retrieval and the budget cut in a browser, see the [context packet inspector](tools/dashboard/README.md). To audit one tenant's runbooks against a ticket, see the [tenant context audit](docs/AUDIT_DEMO.md).
+To watch a query move through retrieval and the budget cut in a browser, see the [context packet inspector](tools/dashboard/README.md). To audit one tenant's runbooks against a ticket, see the [tenant context audit](docs/AUDIT_DEMO.md). For a step-by-step view with uploads, three algorithms and a verified budget slider, see the [console](docs/CONSOLE.md).
 
 ## Configuration
 
