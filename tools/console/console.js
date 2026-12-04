@@ -41,7 +41,7 @@
     source: (new URLSearchParams(location.search).get("source") || (isLocal ? "live" : "recorded")) === "live" ? "live" : "recorded", api: "http://127.0.0.1:8000",
     docs: [], tenants: [], tenant: "", question: "", topK: 16, algo: "lexical", budget: 600, step: "load",
     runs: {}, ingested: false, embeddingVersion: null, version: null, phrases: "", pin: null, iso: null, busy: "", error: "",
-    chunkIndex: {}, verify: {}, sweeping: null, recordedAt: null,
+    chunkIndex: {}, verify: {}, sweeping: null, recordedAt: null, corpus: 0, touring: false,
   };
 
   /* ---------------- backends ---------------- */
@@ -77,8 +77,8 @@
       try { S.embeddingVersion = (await http("/v1/index/semantic-statistics", { tenant: docs[0].tenant })).embedding_version; } catch (e) { S.embeddingVersion = null; }
       return out;
     },
-    async query(tenant, question, mode, budget, asTenant) {
-      const r = await http("/v1/query", { tenant: asTenant || tenant, body: { tenant_id: tenant, query: question, top_k: S.topK, max_context_tokens: budget, retrieval_mode: mode } });
+    async query(tenant, question, mode, budget, asTenant, topK) {
+      const r = await http("/v1/query", { tenant: asTenant || tenant, body: { tenant_id: tenant, query: question, top_k: topK || S.topK, max_context_tokens: budget, retrieval_mode: mode } });
       return normPacket(r.context);
     },
   };
@@ -145,6 +145,10 @@
   }
   const phrasesList = () => S.phrases.split("\n").map((s) => norm(s)).filter(Boolean);
   const rankingOf = (algo) => S.runs[algo]?.ref?.cands || null;
+  /* a run is only comparable to others if it answered the same question, tenant, top-k and corpus */
+  const curSig = () => JSON.stringify([S.tenant, S.question, S.topK, S.corpus]);
+  const runState = (a) => { const r = S.runs[a]; return !r ? "none" : r.err ? "error" : r.sig === curSig() ? "fresh" : "stale"; };
+  const runWhy = (a) => { const r = S.runs[a]; if (!r || !r.ref) return ""; const bits = []; if (r.q.tenant !== S.tenant) bits.push(`tenant ${r.q.tenant}`); if (r.q.question !== S.question) bits.push(`question "${short(r.q.question, 40)}${r.q.question.length > 40 ? "…" : ""}"`); if (r.q.topK !== S.topK) bits.push(`top-k ${r.q.topK}`); if (r.q.corpus !== S.corpus) bits.push("an earlier ingest"); return bits.join(" · "); };
   const totalOf = (rows) => rows.reduce((a, r) => a + r.cost, 0);
   function pack(rows, budget) {
     let used = 0; const sel = new Set();
@@ -161,10 +165,11 @@
     const rows = rankingOf(algo); if (!rows) return null;
     const p = pack(rows, budget), ev = evidenceOf(p.sel);
     const stale = p.rows.some((r) => r.on && S.chunkIndex[r.id]?.stale);
-    const server = S.verify[`${algo}:${budget}`];
-    return { algo, budget, rows: p.rows, used: p.used, sel: p.sel, ev, got: ev.filter((e) => e.got).length, stale, server };
+    const server = S.verify[`${algo}:${budget}:${S.runs[algo].sig}`];
+    return { algo, budget, rows: p.rows, used: p.used, sel: p.sel, ev, got: ev.filter((e) => e.got).length, stale, server, old: runState(algo) === "stale" };
   }
   const cur = () => view(S.algo, S.budget);
+  const cmpView = (a) => { const v = view(a, S.budget); return v && !v.old ? v : null; };
   function pasteAll() { return tenantDocs(S.tenant).reduce((a, d) => a + (d.chunks || []).reduce((x, c) => x + c.tok, 0), 0); }
 
   /* ---------------- actions ---------------- */
@@ -177,33 +182,49 @@
     await guard("Ingesting", async () => {
       const results = await backend().ingest(S.docs);
       S.docs.forEach((d, i) => { d.chunks = results[i]; });
-      indexChunks(); S.ingested = true; S.runs = {}; S.verify = {};
+      indexChunks(); S.ingested = true; S.corpus += 1; S.runs = {}; S.verify = {};
       buildDots(); S.step = "split"; sync();
     });
   }
+  async function runAlgo(a, sig, q) {
+    try { S.runs[a] = { ref: await backend().query(q.tenant, q.question, a, REFERENCE_BUDGET, undefined, q.topK), sig, q }; }
+    catch (e) { S.runs[a] = { err: e.status === 503 ? "the embedding model is unavailable on this server" : String(e.message), sig, q }; }
+  }
+  function afterRuns() {
+    if (!S.runs[S.algo]?.ref) { const ok = ALGOS.find((x) => S.runs[x]?.ref); if (ok) S.algo = ok; }
+    const total = totalOf(rankingOf(S.algo) || []); if (total) S.budget = Math.min(Math.max(1, S.budget), total);
+  }
+  /* all three, on one question: the only way to guarantee a full, comparable set */
   async function run() {
     await guard("Running three algorithms", async () => {
       if (!S.ingested) throw new Error("Ingest first.");
+      const sig = curSig(), q = { tenant: S.tenant, question: S.question, topK: S.topK, corpus: S.corpus };
       S.runs = {}; S.verify = {};
-      for (const a of ALGOS) {
-        try { S.runs[a] = { ref: await backend().query(S.tenant, S.question, a, REFERENCE_BUDGET) }; }
-        catch (e) { S.runs[a] = { err: e.status === 503 ? "the embedding model is unavailable on this server" : String(e.message) }; }
-      }
-      if (!S.runs[S.algo]?.ref) { const ok = ALGOS.find((a) => S.runs[a].ref); if (ok) S.algo = ok; }
-      const total = totalOf(rankingOf(S.algo) || []); if (total) S.budget = Math.min(Math.max(1, S.budget), total);
-      await verifyBudget(true); S.step = "rank"; sync();
+      for (const a of ALGOS) await runAlgo(a, sig, q);
+      afterRuns(); await verifyBudget(true); S.step = "rank"; sync();
     });
   }
-  async function verifyBudget(silent) {
+  /* one algorithm: other runs stay as they were, marked stale if they answered something else */
+  async function runOne(a) {
+    await guard(`Running ${ALGO_LABEL[a].toLowerCase()}`, async () => {
+      if (!S.ingested) throw new Error("Ingest first.");
+      const sig = curSig(), q = { tenant: S.tenant, question: S.question, topK: S.topK, corpus: S.corpus };
+      await runAlgo(a, sig, q); S.algo = a;
+      if (!S.runs[a].ref) throw new Error(`${ALGO_LABEL[a]}: ${S.runs[a].err}`);
+      afterRuns(); await verifyBudget(true, a); S.step = "rank"; sync();
+    });
+  }
+  async function verifyBudget(silent, only) {
     if (!S.ingested) return;
     for (const a of ALGOS) {
-      if (!S.runs[a]?.ref) continue;
+      const r = S.runs[a]; if (!r?.ref || (only && a !== only)) continue;
+      const key = `${a}:${S.budget}:${r.sig}`;
       try {
-        const srv = await backend().query(S.tenant, S.question, a, S.budget);
-        const mine = pack(S.runs[a].ref.cands, S.budget);
+        const srv = await backend().query(r.q.tenant, r.q.question, a, S.budget, undefined, r.q.topK);
+        const mine = pack(r.ref.cands, S.budget);
         const same = srv.used === mine.used && srv.selected.length === mine.sel.size && srv.selected.every((id) => mine.sel.has(id));
-        S.verify[`${a}:${S.budget}`] = { ok: same, srv, previewUsed: mine.used };
-      } catch (e) { S.verify[`${a}:${S.budget}`] = { ok: null, why: e.status === 0 ? "not recorded at this budget" : String(e.message) }; }
+        S.verify[key] = { ok: same, srv, previewUsed: mine.used };
+      } catch (e) { S.verify[key] = { ok: null, why: e.status === 0 ? "not recorded at this budget" : String(e.message) }; }
     }
     if (!silent) render();
   }
@@ -400,6 +421,37 @@
   const scoreName = () => S.algo === "lexical" ? "BM25" : S.algo === "semantic" ? "cosine" : "RRF";
   const semanticNote = () => (S.embeddingVersion && /^fake/u.test(S.embeddingVersion)) ? "Semantic and hybrid ran on ctxd's hash test double (" + S.embeddingVersion + "): the mechanics are real, the similarity is not semantic." : "";
 
+  const SVGNS = "http://www.w3.org/2000/svg";
+  const sv = (tag, attrs, text) => { const e = document.createElementNS(SVGNS, tag); for (const [k, val] of Object.entries(attrs || {})) e.setAttribute(k, String(val)); if (text != null) e.textContent = text; return e; };
+  const STAGES = { lexical: ["tokenize query", "BM25 per chunk", "sort, keep top-k"], semantic: ["embed query", "cosine vs chunk vectors", "sort, keep top-k"], hybrid: ["lexical rank + semantic rank", "RRF: 1/(60+rank) summed", "sort, keep top-k"] };
+  /* retrieval as a picture: three stages, then one bar per ranked chunk (length = score, tick = token cost, hollow = skipped at this budget) */
+  function rankDiagram(v) {
+    const Wd = 760, rows = v.rows, top = rows.length ? Math.max(...rows.map((r) => Number(r.score))) || 1 : 1, Hh = 74 + rows.length * 20 + 8;
+    const svg = sv("svg", { viewBox: `0 0 ${Wd} ${Hh}`, role: "img", "aria-label": `${ALGO_LABEL[S.algo]} retrieval: three stages, then the ranked chunks` , class: "rankdiag" });
+    STAGES[S.algo].forEach((t, i) => { const x = 8 + i * 250;
+      svg.append(sv("rect", { x, y: 8, width: 220, height: 36, rx: 6, class: "rd-stage" }), sv("text", { x: x + 10, y: 24, class: "rd-n" }, `0${i + 1}`), sv("text", { x: x + 34, y: 24, class: "rd-t" }, t),
+        sv("text", { x: x + 34, y: 37, class: "rd-s" }, i === 0 ? (S.algo === "semantic" ? "query vector" : "query terms") : i === 1 ? "one score per chunk" : `${rows.length} candidates`));
+      if (i < 2) svg.append(sv("path", { d: `M${x + 222} 26 L${x + 246} 26`, class: "rd-arrow" }));
+    });
+    svg.append(sv("text", { x: 8, y: 64, class: "rd-eyebrow" }, `RANKED · BAR = ${scoreName().toUpperCase()} · HOLLOW = SKIPPED AT BUDGET ${fmt(S.budget)}`));
+    rows.forEach((r, i) => { const c = S.chunkIndex[r.id], y = 74 + i * 20, bw = Math.max(2, (Number(r.score) / top) * 420);
+      svg.append(sv("text", { x: 8, y: y + 12, class: "rd-rank" }, String(r.n)), sv("text", { x: 30, y: y + 12, class: "rd-name" }, short(c.path, 26)));
+      svg.append(sv("rect", { x: 220, y: y + 2, width: bw, height: 12, rx: 2, fill: r.on ? c.color : "none", stroke: c.color, "stroke-width": 1.2 }));
+      svg.append(sv("text", { x: 220 + bw + 8, y: y + 12, class: "rd-cost" }, `${r.cost} tok · ${r.on ? "packed" : "skipped"}`));
+    });
+    return h("div", { class: "rankwrap" }, svg);
+  }
+  function staleBanner(a) {
+    return h("p", { class: "note warn" }, `${ALGO_LABEL[a]} was run for ${runWhy(a) || "something else"}. `, h("button", { type: "button", disabled: !!S.busy, onclick: () => runOne(a), text: `Re-run ${ALGO_LABEL[a].toLowerCase()} for the current question` }));
+  }
+  /* one line per algorithm: never run, fresh for this question, or stale and why */
+  function runStatus() {
+    return h("ul", { class: "runstat plain" }, ...ALGOS.map((a) => { const st = runState(a); const word = { none: "not run", fresh: "this question", stale: "stale", error: "failed" }[st];
+      return h("li", { class: "rs-" + st }, h("b", { text: ALGO_LABEL[a] }), h("span", { class: st === "stale" ? "bad" : st === "fresh" ? "ok" : "dim", text: word }),
+        st === "stale" ? h("span", { class: "dim", text: "ran for " + runWhy(a) }) : null,
+        st === "error" ? h("span", { class: "dim", text: S.runs[a].err }) : null,
+        h("button", { type: "button", disabled: !S.ingested || !!S.busy, onclick: () => runOne(a), text: st === "fresh" ? "re-run" : "run" })); }));
+  }
   const PANELS = {
     load() {
       const out = [];
@@ -431,14 +483,20 @@
       const out = [];
       out.push(h("label", { for: "q", text: `Question, asked as tenant ${S.tenant || "–"}` }), h("textarea", { id: "q", rows: "6", spellcheck: "false", oninput: (e) => { S.question = e.target.value; } }, S.question));
       out.push(h("div", { class: "row" }, h("div", {}, h("label", { for: "tk", text: "Candidates (top-k)" }), h("input", { id: "tk", type: "number", min: "1", max: "100", value: String(S.topK), onchange: (e) => { S.topK = Math.min(100, Math.max(1, Number(e.target.value) || 16)); } })),
-        h("div", {}, h("label", { for: "tsel2", text: "Tenant under audit" }), h("select", { id: "tsel2", onchange: (e) => { S.tenant = e.target.value; S.question = ticketFor(S.tenant) || S.question; S.runs = {}; layoutAll(); retarget(false); render(); } }, ...S.tenants.map((t) => h("option", { value: t, selected: t === S.tenant, text: t }))))));
+        h("div", {}, h("label", { for: "tsel2", text: "Tenant under audit" }), h("select", { id: "tsel2", onchange: (e) => { S.tenant = e.target.value; S.question = ticketFor(S.tenant) || S.question; layoutAll(); retarget(false); render(); } }, ...S.tenants.map((t) => h("option", { value: t, selected: t === S.tenant, text: t }))))));
       out.push(h("label", { for: "ph", text: "Must-have lines (optional, one per line): marked in the dots and counted as coverage" }), h("textarea", { id: "ph", rows: "3", spellcheck: "false", oninput: (e) => { S.phrases = e.target.value; } }, S.phrases));
-      out.push(h("p", {}, h("button", { type: "button", class: "primary", disabled: !S.ingested || !!S.busy, onclick: () => { if (S.ingested) { buildDots(); } run(); }, text: "Run lexical, semantic and hybrid" })));
+      out.push(h("div", { class: "runbar" },
+        h("button", { type: "button", class: "primary", disabled: !S.ingested || !!S.busy, onclick: () => { if (S.ingested) { buildDots(); } run(); }, text: "Run all three" }),
+        h("button", { type: "button", disabled: !S.ingested || !!S.busy, onclick: () => { if (S.ingested) { buildDots(); } runOne(S.algo); }, text: `Run ${ALGO_LABEL[S.algo].toLowerCase()} only` }),
+        h("span", { class: "dim", text: "the algorithm is chosen above" })));
+      out.push(runStatus());
       if (!S.ingested) out.push(h("p", { class: "note", text: "Ingest files in Load first." }));
       return out;
     },
     rank() {
       const v = cur(), out = [];
+      if (v && v.old) out.push(staleBanner(S.algo));
+      if (v) out.push(rankDiagram(v));
       const err = ALGOS.filter((a) => S.runs[a]?.err); if (err.length) out.push(h("p", { class: "note warn", text: err.map((a) => `${ALGO_LABEL[a]}: ${S.runs[a].err}`).join(" · ") }));
       if (!v) return [...out, h("p", { class: "note", text: "Run the question in Ask first." })];
       out.push(table(["#", "source", "lines", "tokens", scoreName(), "components"], v.rows.map((r) => { const c = S.chunkIndex[r.id]; const ex = rankingOf(S.algo).find((x) => x.id === r.id).extra || {};
@@ -448,7 +506,7 @@
     },
     pack() {
       const v = cur(); if (!v) return [h("p", { class: "note", text: "Run the question in Ask first." })];
-      const out = []; const sv = v.server;
+      const out = []; const sv = v.server; if (v.old) out.push(staleBanner(S.algo));
       out.push(table(["#", "source", "lines", "tokens", "decision"], v.rows.map((r) => ({ cls: r.on ? "" : "omit", cells: [String(r.n), S.chunkIndex[r.id].path, `${r.start}–${r.end}`, String(r.cost), r.on ? "packed" : `skipped: ${r.cost} > ${r.left} left`] })), [3]));
       const warns = (sv && sv.srv ? sv.srv.warnings : []); out.push(h("h3", { text: "Server warnings" }));
       out.push(warns.length ? h("ul", { class: "plain" }, ...warns.map((w) => h("li", {}, h("b", { text: w }), " ", WARN[w] || ""))) : h("p", { class: "dim", text: sv ? "none at this budget" : "not fetched yet at this budget" }));
@@ -459,12 +517,14 @@
       return out;
     },
     compare() {
-      const views = ALGOS.map((a) => view(a, S.budget)); if (!views.some(Boolean)) return [h("p", { class: "note", text: "Run the question in Ask first." })];
-      const out = [h("div", { class: "cmpwrap" }, h("canvas", { id: "cmp", role: "img", "aria-label": "Three packets at the same budget, one per algorithm" }))];
+      const views = ALGOS.map(cmpView); if (!ALGOS.some((a) => S.runs[a]?.ref)) return [h("p", { class: "note", text: "Run the question in Ask first." })];
+      const out = [runStatus()];
+      if (!views.some(Boolean)) return [...out, h("p", { class: "note warn", text: "Every run answered a different question, tenant or corpus than the one in Ask. Re-run to compare." })];
+      out.push(h("div", { class: "cmpwrap" }, h("canvas", { id: "cmp", role: "img", "aria-label": "Packets at the same budget, one per algorithm that answered the current question" })));
       const ids = [...new Set(views.flatMap((v) => (v ? v.rows.map((r) => r.id) : [])))];
-      out.push(table(["chunk", ...ALGOS.map((a) => ALGO_LABEL[a])], ids.map((id) => { const c = S.chunkIndex[id]; return { cells: [`${short(c.path, 26)} ${c.start}–${c.end} · ${c.tok} tok`, ...views.map((v) => { if (!v) return "–"; const r = v.rows.find((x) => x.id === id); return r ? `#${r.n} ${r.on ? "packed" : "skipped"}` : "–"; })] }; })));
-      const sets = views.map((v) => (v ? v.sel : null)), j = (a, b) => (a && b ? (() => { const u = new Set([...a, ...b]); let i = 0; a.forEach((x) => b.has(x) && i++); return u.size ? i / u.size : 1; })() : null);
-      out.push(h("p", { class: "note", text: `Packed-set overlap (Jaccard) at budget ${S.budget}: lexical–semantic ${fmtJ(j(sets[0], sets[1]))} · lexical–hybrid ${fmtJ(j(sets[0], sets[2]))} · semantic–hybrid ${fmtJ(j(sets[1], sets[2]))}. Packed tokens: ${ALGOS.map((a, i) => `${a} ${views[i] ? fmt(views[i].used) : "–"}`).join(" · ")}.` }));
+      out.push(table(["chunk", ...ALGOS.map((a) => ALGO_LABEL[a] + (runState(a) === "stale" ? " (stale)" : ""))], ids.map((id) => { const c = S.chunkIndex[id]; return { cells: [`${short(c.path, 26)} ${c.start}–${c.end} · ${c.tok} tok`, ...views.map((v, i) => { if (!v) return runState(ALGOS[i]) === "stale" ? "–" : "–"; const r = v.rows.find((x) => x.id === id); return r ? `#${r.n} ${r.on ? "packed" : "skipped"}` : "–"; })] }; })));
+      const sets = views.map((v) => (v ? v.sel : null)), j = (x, y) => (x && y ? (() => { const u = new Set([...x, ...y]); let i = 0; x.forEach((q) => y.has(q) && i++); return u.size ? i / u.size : 1; })() : null);
+      out.push(h("p", { class: "note", text: `Packed-set overlap (Jaccard) at budget ${S.budget}: lexical–semantic ${fmtJ(j(sets[0], sets[1]))} · lexical–hybrid ${fmtJ(j(sets[0], sets[2]))} · semantic–hybrid ${fmtJ(j(sets[1], sets[2]))}. Packed tokens: ${ALGOS.map((a, i) => `${a} ${views[i] ? fmt(views[i].used) : "–"}`).join(" · ")}. Only runs that answered the current question are compared.` }));
       const note = semanticNote(); if (note) out.push(h("p", { class: "note warn", text: note }));
       return out;
     },
@@ -491,7 +551,7 @@
     return { schema: "ctxd-console-v1", generated_at: new Date().toISOString(), source: S.source, recorded_at: S.source === "recorded" ? REC.recorded_at : null, ctxd_version: S.version, embedding_version: S.embeddingVersion,
       tenant: S.tenant, question: S.question, algorithm: S.algo, budget: S.budget, top_k: S.topK,
       documents: S.docs.map((d) => ({ tenant: d.tenant, name: d.name, kind: d.kind, meta: d.meta, chunks: (d.chunks || []).map((c) => ({ id: c.id, lines: [c.start, c.end], tokens: c.tok, hash: c.hash })) })),
-      results: Object.fromEntries(ALGOS.map((a) => { const v = view(a, S.budget); return [a, v ? { ranking: v.rows.map((r) => ({ rank: r.n, chunk: r.id, tokens: r.cost, score: r.score, packed: r.on })), packed_tokens: v.used, must_have_present: v.got, must_have_total: v.ev.length, server_verified: v.server ? v.server.ok : null, warnings: v.server && v.server.srv ? v.server.srv.warnings : [] } : (S.runs[a]?.err ? { error: S.runs[a].err } : null)]; })) };
+      results: Object.fromEntries(ALGOS.map((a) => { const v = view(a, S.budget); return [a, v ? { stale_run: v.old, ranking: v.rows.map((r) => ({ rank: r.n, chunk: r.id, tokens: r.cost, score: r.score, packed: r.on })), packed_tokens: v.used, must_have_present: v.got, must_have_total: v.ev.length, server_verified: v.server ? v.server.ok : null, warnings: v.server && v.server.srv ? v.server.srv.warnings : [] } : (S.runs[a]?.err ? { error: S.runs[a].err } : null)]; })) };
   }
   function markdown() {
     const v = cur(), lines = [`# ctxd console run`, "", `Tenant ${S.tenant} · ${S.algo} · budget ${S.budget} · ctxd ${S.version || "?"}${S.source === "recorded" ? " · recorded sample" : ""}`, "", `- packed ${v.used} / ${S.budget} estimated tokens`, `- must-have lines present: ${v.ev.length ? `${v.got} of ${v.ev.length}` : "none set"}`, `- archived source packed: ${v.stale ? "yes" : "no"}`, ""];
@@ -504,14 +564,14 @@
   function drawCompare() {
     const c = $("cmp"); if (!c) return; const wrap = c.parentElement, w = Math.floor(wrap.getBoundingClientRect().width) || W, narrow = w < 640;
     const g = narrow ? 4.6 : 7, colW = narrow ? w : Math.floor((w - 40) / 3), cols = Math.max(6, Math.floor((colW - 4) / g));
-    const views = ALGOS.map((a) => view(a, S.budget)), heights = views.map((v) => v ? Math.ceil(Math.max(S.budget / K, v.used / K) / cols) * g + 70 : 40);
+    const views = ALGOS.map(cmpView), heights = views.map((v) => v ? Math.ceil(Math.max(S.budget / K, v.used / K) / cols) * g + 70 : 40);
     const total = narrow ? heights.reduce((a, b) => a + b, 0) : Math.max(...heights);
     const d = Math.min(2, devicePixelRatio || 1); c.width = w * d; c.height = total * d; c.style.height = total + "px";
     const x = c.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0); x.fillStyle = "#161616"; x.fillRect(0, 0, w, total);
     let oy = 0;
     views.forEach((v, i) => {
       const ox = narrow ? 0 : i * (colW + 20); x.textBaseline = "top";
-      x.fillStyle = "#e6e6e3"; x.font = "600 12px ui-monospace,monospace"; x.fillText(`${ALGO_LABEL[ALGOS[i]]} · ${v ? fmt(v.used) + " / " + fmt(S.budget) : "not run"}`, ox, oy + 2);
+      x.fillStyle = "#e6e6e3"; x.font = "600 12px ui-monospace,monospace"; x.fillText(`${ALGO_LABEL[ALGOS[i]]} · ${v ? fmt(v.used) + " / " + fmt(S.budget) : runState(ALGOS[i]) === "stale" ? "stale, other question" : "not run"}`, ox, oy + 2);
       if (!v) { oy += heights[i]; return; }
       const cap = Math.ceil(S.budget / K); x.strokeStyle = "rgba(242,242,240,.28)"; x.setLineDash([4, 4]); x.strokeRect(ox - 2, oy + 22, cols * g + 4, Math.ceil(cap / cols) * g + 4); x.setLineDash([]);
       let k = 0; const place = (n, col, hollow) => { for (let j = 0; j < n; j++) { const px = ox + (k % cols) * g + g / 2, py = oy + 26 + Math.floor(k / cols) * g + g / 2; k++; x.beginPath(); x.arc(px, py, g * 0.3, 0, 6.2832); if (hollow) { x.strokeStyle = col; x.lineWidth = 1; x.stroke(); } else { x.fillStyle = col; x.fill(); } } };
@@ -553,7 +613,7 @@
       case "ask": return { big: ALGO_LABEL[S.algo].toUpperCase(), cap: ALGO_SUB[S.algo].toUpperCase(), say: "Choose the algorithm that drives Rank and Pack, set the budget, and run. All three algorithms run so Compare has something to compare." };
       case "rank": return { big: v ? String(v.rows.length) : "–", cap: `CANDIDATES · ${S.algo.toUpperCase()} · RANK ORDER`, say: v ? "Chunks line up by the selected algorithm's score. Hover a dot for its token and rank; click to read its chunk." : "Run the question in Ask." };
       case "pack": return { big: v ? `${fmt(v.used)} / ${fmt(S.budget)}` : "–", cap: "ESTIMATED TOKENS PACKED", say: v ? `Whole chunks fill the packet in rank order; one that does not fit is skipped and the next is tried.${v.ev.length ? ` ${v.got} of ${v.ev.length} must-have lines are in.` : ""}${v.stale ? " A chunk from an archived source is packed; ctxd warns, it does not remove it." : ""}` : "Run the question in Ask." };
-      case "compare": return { big: "3", cap: `ALGORITHMS · SAME BUDGET ${fmt(S.budget)}`, say: "The same question and budget under each algorithm. Differences in the packed set are the engineering outcome." };
+      case "compare": return { big: String(ALGOS.filter((a) => runState(a) === "fresh").length), cap: `COMPARABLE RUNS · SAME BUDGET ${fmt(S.budget)}`, say: "The same question and budget under each algorithm. Differences in the packed set are the engineering outcome." };
       case "isolate": return { big: S.iso ? String(S.iso.packet.selected.filter((i) => S.chunkIndex[i] && S.chunkIndex[i].tenant !== S.iso.asked).length) : String(S.tenants.length), cap: S.iso ? "CHUNKS RETURNED FROM THE OTHER TENANT" : "TENANTS", say: "Data separation in retrieval, checked by chunk ID." };
       default: return { big: "↓", cap: "EXPORT", say: "The run as JSON or Markdown." };
     }
@@ -564,7 +624,7 @@
     ask: () => `${ALGO_LABEL[S.algo]} · ${S.budget}`,
     rank: () => rankingOf(S.algo) ? `${rankingOf(S.algo).length} ranked` : "not run",
     pack: () => { const v = cur(); return v ? `${fmt(v.used)}/${fmt(S.budget)} tok` : "not run"; },
-    compare: () => ALGOS.filter((a) => S.runs[a]?.ref).length ? `${ALGOS.filter((a) => S.runs[a]?.ref).length} algorithms` : "not run",
+    compare: () => { const n = ALGOS.filter((a) => runState(a) === "fresh").length, o = ALGOS.filter((a) => runState(a) === "stale").length; return n || o ? `${n} comparable${o ? ` · ${o} stale` : ""}` : "not run"; },
     isolate: () => S.iso ? "checked" : "not run",
     export: () => "json · md",
   };
@@ -587,7 +647,7 @@
     $("note").hidden = !(S.embeddingVersion && /^fake/u.test(S.embeddingVersion));
     renderPin(); if (S.step === "compare") requestAnimationFrame(drawCompare);
   }
-  function render() { renderNav(); renderAlgo(); renderBudgetBar(); renderStep(); }
+  function render() { renderNav(); renderAlgo(); renderBudgetBar(); renderStep(); if (window.Arch && !S.touring) window.Arch.focus(S.step, S.algo); }
   function go(s) { S.step = s; if (S.sweeping && s !== "pack") { clearInterval(S.sweeping); S.sweeping = null; } history.replaceState(null, "", `#/${s}`); layoutAll(); retarget(false); render(); const o = $("opt-" + s); if (o && document.activeElement && document.activeElement.closest && document.activeElement.closest("#nav")) o.focus(); }
 
   document.addEventListener("keydown", (e) => {
@@ -607,9 +667,16 @@
 
   /* ---------------- boot ---------------- */
   window.Space.mount({ canvas: $("space"), label: $("splabel"), formula: $("spformula"), sub: $("spsub"), tex: $("sptex"), name: "" });
+  window.Arch.mount($("archsvg"), $("archsay"));
+  $("archtour").addEventListener("click", () => {
+    const b = $("archtour");
+    if (S.touring) { window.Arch.stopTour(); S.touring = false; b.textContent = "Trace the path"; b.setAttribute("aria-pressed", "false"); window.Arch.focus(S.step, S.algo); return; }
+    S.touring = true; b.textContent = "Stop"; b.setAttribute("aria-pressed", "true");
+    window.Arch.tour(S.algo, (st) => { if (st === null) { S.touring = false; b.textContent = "Trace the path"; b.setAttribute("aria-pressed", "false"); window.Arch.focus(S.step, S.algo); } });
+  });
   $("textoggle").addEventListener("click", () => { const p = $("texpanel"); p.hidden = !p.hidden; $("textoggle").setAttribute("aria-expanded", String(!p.hidden)); });
   const m0 = location.hash.match(/^#\/(\w+)/); if (m0 && STEPS.includes(m0[1])) S.step = m0[1];
-  window.ConsoleDebug = { S, run, ingest, loadSample, view, go };
+  window.ConsoleDebug = { S, run, runOne, ingest, loadSample, view, go, runState };
   resize(); render(); requestAnimationFrame(frame);
   if (S.source === "recorded") loadSample().then(async () => {
     const want = m0 && STEPS.includes(m0[1]) ? m0[1] : "pack";

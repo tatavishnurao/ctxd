@@ -40,6 +40,10 @@
       <div class="cap" id="capline"></div>
       <p class="say" id="say"></p>
     </section>
+    <section class="arch" aria-label="ctxd architecture">
+      <div class="archhead"><span class="lab">Where this step runs</span><p id="archsay" class="archsay" role="status"></p><button type="button" id="archtour" class="textoggle" aria-pressed="false">Trace the path</button></div>
+      <div id="archsvg" class="archscroll"></div>
+    </section>
     <div class="stage" id="stage">
       <canvas id="cv" role="img" aria-label="Every token as a dot, grouped by tenant, source and chunk"></canvas>
       <div id="tip" class="tip" role="status"></div>
@@ -62,6 +66,7 @@
 <script src="sample-run.js"></script>
 <script src="../audit/parser.js"></script>
 <script src="space.js"></script>
+<script src="arch.js"></script>
 <script src="pdftext.js"></script>
 <script src="console.js"></script>
 </body>
