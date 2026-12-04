@@ -107,3 +107,46 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 var(--mono);backgr
   .ticks{margin:0 100px 0 0}.status{padding:8px 14px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* architecture strip */
+.arch{border:1px solid var(--rule);margin:0 0 10px;background:#121212}
+.archhead{display:flex;align-items:center;gap:12px;padding:8px 12px;border-bottom:1px solid var(--rule);flex-wrap:wrap}
+.archsay{margin:0;flex:1 1 280px;font:12px/1.4 var(--mono);color:#cfcfcc}
+.archhead .textoggle{position:static}
+.archscroll{overflow-x:auto;padding:6px 8px 8px}
+svg.arch{display:block;width:100%;min-width:760px;height:auto;border:0;background:transparent;margin:0}
+.arch-edge{fill:none;stroke:#70706e;stroke-width:1.2}
+.arch-head{fill:#70706e}
+.arch-mask{fill:#121212}
+.arch-elabel{font:8px var(--mono);letter-spacing:.06em;fill:#8a8a87}
+.arch-eyebrow{font:8px var(--mono);letter-spacing:.18em;fill:#70706e}
+.arch-box{fill:#161616;stroke:#4a4a48;stroke-width:1}
+.arch-node .arch-name{font:600 12px var(--sans);fill:#bdbdba}
+.arch-sub{font:8px var(--mono);fill:#8a8a87}
+.arch-tagbox{fill:none;stroke:#4a4a48;stroke-width:.8}
+.arch-tag{font:6.5px var(--mono);letter-spacing:.08em;fill:#8a8a87}
+.arch-node{transition:opacity .5s cubic-bezier(.7,0,.3,1)}
+.arch-node.on .arch-box{stroke:#f2f2f0;stroke-width:1.4;fill:#1d1d1d}
+.arch-node.on .arch-name{fill:#f2f2f0}
+.arch-node.on .arch-tagbox{stroke:#f2f2f0}
+.arch-chipbox{fill:none;stroke:#4a4a48;stroke-width:.8}
+.arch-chiptext{font:7.5px var(--mono);fill:#8a8a87}
+.arch-chip.sel .arch-chipbox{stroke:#f2f2f0;fill:rgba(242,242,240,.12)}
+.arch-chip.sel .arch-chiptext{fill:#f2f2f0}
+.arch-dot{filter:drop-shadow(0 0 5px #dc143c) drop-shadow(0 0 12px rgba(220,20,60,.7))}
+.arch-core{fill:#dc143c}
+.arch-halo1{fill:rgba(220,20,60,.28)}
+.arch-halo2{fill:rgba(220,20,60,.12)}
+.arch-trail{fill:#dc143c}
+.runbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0 4px}
+.runstat{border:1px solid var(--rule);margin:8px 0}
+.runstat li{display:flex;gap:12px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--rule);flex-wrap:wrap}
+.runstat li:last-child{border-bottom:0}
+.runstat li b{min-width:72px}
+.runstat li button{margin-left:auto;padding:3px 10px;font-size:12px}
+.note button{margin-left:6px;padding:2px 8px;font-size:12px}
+.rankwrap{overflow-x:auto;border:1px solid var(--rule);margin:8px 0;padding:6px;background:#121212}
+svg.rankdiag{display:block;width:100%;min-width:640px;height:auto}
+.rd-stage{fill:#161616;stroke:#4a4a48}.rd-arrow{stroke:#70706e;stroke-width:1.2;fill:none}
+.rd-n{font:9px var(--mono);fill:#70706e}.rd-t{font:600 11px var(--mono);fill:#f2f2f0}.rd-s{font:9px var(--mono);fill:#8a8a87}
+.rd-eyebrow{font:8px var(--mono);letter-spacing:.14em;fill:#70706e}
+.rd-rank{font:10px var(--mono);fill:#70706e}.rd-name{font:11px var(--mono);fill:#cfcfcc}.rd-cost{font:10px var(--mono);fill:#8a8a87}
