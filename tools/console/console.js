@@ -106,7 +106,7 @@
   const tenantDocs = (t) => S.docs.filter((d) => d.tenant === t);
   function addTenant(t) { t = t.trim(); if (t && !S.tenants.includes(t)) S.tenants.push(t); if (!S.tenant) S.tenant = t; }
   async function readFiles(files) {
-    if (!S.tenant) { S.error = "Add a tenant first."; return render(); }
+    if (!S.tenant) addTenant("default"); /* files must belong to a tenant; make one rather than drop them silently */
     for (const f of files) {
       try {
         if (/\.pdf$/iu.test(f.name)) {
@@ -469,6 +469,7 @@
         h("label", { class: "button" + (live ? "" : " disabled"), for: "files", text: "Choose files" }),
         h("input", { id: "files", type: "file", accept: ".md,.txt,.pdf", multiple: true, class: "sr", disabled: !live, onchange: (e) => readFiles(e.target.files) })));
       out.push(h("div", { class: "pills" }, h("button", { type: "button", onclick: () => guard("Loading sample", async () => { if (S.source === "live") { S.sampleTickets = {}; const man = await (await fetch("../audit/sample/manifest.json")).json(); for (const t of man.tasks) S.sampleTickets[t.tenant_id] = t.question; } await loadSample(); }), text: "Load the synthetic sample" })));
+      if (S.error) out.push(h("p", { class: "note bad", role: "alert", text: S.error }));
       if (S.docs.length) out.push(table(["file", "tenant", "kind", "chars", "source labels (parsed)", ""], S.docs.map((d) => ({ cells: [d.name, h("select", { "aria-label": "tenant of " + d.name, onchange: (e) => { d.tenant = e.target.value; S.ingested = false; render(); }, disabled: !live }, ...S.tenants.map((t) => h("option", { value: t, selected: t === d.tenant, text: t }))), d.kind + (d.pages ? ` · ${d.pages}p` : ""), fmt(d.text.length), Object.entries(d.meta).map(([k, v]) => `${k}: ${v}`).join(" · ") || "none", h("button", { type: "button", disabled: !live, onclick: () => { S.docs = S.docs.filter((x) => x !== d); S.ingested = false; render(); }, text: "remove" })] })), [3]));
       out.push(h("p", {}, h("button", { type: "button", class: "primary", disabled: !S.docs.length || !!S.busy, onclick: ingest, text: S.ingested ? "Re-ingest" : `Ingest ${S.docs.length} file${S.docs.length === 1 ? "" : "s"}` })));
       if (S.docs.some((d) => d.kind === "pdf")) out.push(h("p", { class: "note", text: "PDF text is extracted in this browser with pdf.js (loaded on demand). ctxd receives text only." }));
