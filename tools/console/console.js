@@ -78,7 +78,7 @@
       return out;
     },
     async query(tenant, question, mode, budget, asTenant, topK) {
-      const r = await http("/v1/query", { tenant: asTenant || tenant, body: { tenant_id: tenant, query: question, top_k: topK || S.topK, max_context_tokens: budget, retrieval_mode: mode } });
+      const r = await http("/v1/query", { tenant: asTenant || tenant, body: { tenant_id: asTenant || tenant, query: question, top_k: topK || S.topK, max_context_tokens: budget, retrieval_mode: mode } });
       return normPacket(r.context);
     },
   };
