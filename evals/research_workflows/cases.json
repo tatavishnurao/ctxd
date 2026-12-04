@@ -1,0 +1,90 @@
+{
+ "schema": "ctxd-research-workflows-v1",
+ "note": "Synthetic lab workspace. Gold sentences are exact text; a packet covers a sentence when a packed chunk contains it. Source labels are supplied as metadata exactly as ctxd would receive them.",
+ "tenant": "lab-alpha",
+ "other_tenant": "lab-beta",
+ "labels": {
+  "eval-protocol_v1_ARCHIVED.md": {
+   "status": "archived"
+  },
+  "eval-protocol_v3.md": {
+   "status": "current"
+  }
+ },
+ "gold": {
+  "A1": "The reference throughput benchmark uses batch size 32, 2048 prompt tokens and 256 decode tokens",
+  "A2": "Report the median of five runs with clocks locked at 1807 MHz.",
+  "A3": "Run 14 was measured under protocol v1 and must not be compared with v3 numbers.",
+  "A5": "The corrected baseline is 1096 tokens per second",
+  "A6": "Pin commit 7be31c2 and CUDA 12.4 for all reference runs.",
+  "B1": "Paged attention stores the KV cache in fixed-size blocks addressed through a per-sequence block table",
+  "B2": "Prefix caching reuses KV blocks across requests that share a token prefix",
+  "B3": "Quantizing the KV cache to 8 bits halves its memory footprint",
+  "C1": "Drop KV quantization from the roadmap because accuracy loss on the 32k task exceeded 2 points.",
+  "C2": "Decision D-12 reverses D-07: 8-bit KV quantization is back on the roadmap",
+  "D1": "A 7B model at 32k context holds about 16 GiB of key-value state per sequence in fp16."
+ },
+ "queries": [
+  {
+   "id": "A",
+   "workflow": "reproduce a result",
+   "question": "What benchmark settings and corrected baseline should I use to report the latest paged attention result, and what must not be compared with it?",
+   "need": [
+    "A1",
+    "A2",
+    "A5",
+    "A3",
+    "A6"
+   ]
+  },
+  {
+   "id": "B",
+   "workflow": "related-work synthesis",
+   "question": "Summarize how paged attention, prefix caching and KV cache quantization reduce memory pressure when serving long contexts.",
+   "need": [
+    "B1",
+    "B2",
+    "B3"
+   ]
+  },
+  {
+   "id": "C",
+   "workflow": "decision audit",
+   "question": "Is KV cache quantization on the roadmap, and why was that decided?",
+   "need": [
+    "C2",
+    "C1"
+   ]
+  },
+  {
+   "id": "D",
+   "workflow": "paraphrased question",
+   "question": "How much GPU memory does the attention state take for long conversations and how can it be shrunk?",
+   "need": [
+    "D1",
+    "B3"
+   ]
+  }
+ ],
+ "budgets": {
+  "start": 40,
+  "stop": 1300,
+  "step": 20
+ },
+ "traps": [
+  {
+   "id": "T1",
+   "question": "Run 21 gain over baseline",
+   "packed": "results-2026-12-run21.md",
+   "missing": "errata-run21.md",
+   "note": "The run 21 chunk quotes the uncorrected 1052 baseline; the erratum corrects it."
+  },
+  {
+   "id": "T2",
+   "question": "What decided about KV quantization?",
+   "packed": "decision-log-2026-09.md",
+   "missing": "decision-log-2026-11.md",
+   "note": "D-07 drops KV quantization; D-12 reverses it. Neither source carries a status label."
+  }
+ ]
+}
